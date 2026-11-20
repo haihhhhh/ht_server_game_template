@@ -16,8 +16,8 @@ import (
 
 // World 是玩家侧调用 world 服务需要的依赖。
 type World struct {
-	App      *app.App
-	Registry *placement.Registry
+	App               *app.App
+	BossOwnerRegistry *placement.Registry
 }
 
 // PlayerTime 只提供一个业务日期；在线多久是时长，不能拿来当日期。

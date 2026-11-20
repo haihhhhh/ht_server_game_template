@@ -30,17 +30,17 @@ func Run() error {
 		if openErr := resources.OpenDatabase(accountConfig.Base); openErr != nil {
 			return nil, openErr
 		}
-		accountOwnerRegistry, buildErr := resources.Registry(accountConfig.Base, "account-owners")
+		accountOwnerRegistry, buildErr := resources.OpenOwnerRegistry(accountConfig.Base, runtime.AccountOwnerNamespace)
 		if buildErr != nil {
 			return nil, buildErr
 		}
 		// AccountManager 托管在线账号；验证凭据和查询目录使用同一个数据库服务。
 		accountManager := &account.AccountManager{
-			DB:              resources.DB,
-			AccountRegistry: accountOwnerRegistry,
-			MaxAccounts:     accountConfig.MaxAccounts,
-			QueueCapacity:   accountConfig.QueueCapacity,
-			SaveInterval:    time.Duration(accountConfig.SaveSeconds) * time.Second,
+			DB:                   resources.DB,
+			AccountOwnerRegistry: accountOwnerRegistry,
+			MaxAccounts:          accountConfig.MaxAccounts,
+			QueueCapacity:        accountConfig.QueueCapacity,
+			SaveInterval:         time.Duration(accountConfig.SaveSeconds) * time.Second,
 		}
 		accountApp, buildErr := runtime.NewApp(
 			"account",

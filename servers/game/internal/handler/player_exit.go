@@ -113,6 +113,6 @@ func (playerSessionRPC *PlayerSessionRPC) releaseAssignment(assignment placement
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 	// false 且无错误表示原记录已经不存在或已被替换，同样无需继续删除。
-	_, err = playerSessionRPC.GameRegistry.Release(ctx, assignment)
+	_, err = playerSessionRPC.GameOwnerRegistry.Release(ctx, assignment)
 	return err
 }

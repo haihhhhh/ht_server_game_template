@@ -16,20 +16,20 @@ func Run() error {
 		return err
 	}
 	return runtime.Run("gateway", gatewayConfig.Base, func(resources *runtime.Resources) (*app.App, error) {
-		gameOwnerRegistry, buildErr := resources.Registry(gatewayConfig.Base, "accounts")
+		gameOwnerRegistry, buildErr := resources.OpenOwnerRegistry(gatewayConfig.Base, runtime.GameOwnerNamespace)
 		if buildErr != nil {
 			return nil, buildErr
 		}
 
-		accountOwnerRegistry, buildErr := resources.Registry(gatewayConfig.Base, "account-owners")
+		accountOwnerRegistry, buildErr := resources.OpenOwnerRegistry(gatewayConfig.Base, runtime.AccountOwnerNamespace)
 		if buildErr != nil {
 			return nil, buildErr
 		}
 		// ConnectionManager 托管连接绑定与断线通知。
 		connectionManager := &connection.Manager{
-			GameRegistry:    gameOwnerRegistry,
-			AccountRegistry: accountOwnerRegistry,
-			MaxSessions:     gatewayConfig.MaxSessions,
+			GameOwnerRegistry:    gameOwnerRegistry,
+			AccountOwnerRegistry: accountOwnerRegistry,
+			MaxSessions:          gatewayConfig.MaxSessions,
 		}
 		gatewayApp, buildErr := runtime.NewApp(
 			"gateway",

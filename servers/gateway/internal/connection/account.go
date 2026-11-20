@@ -12,7 +12,7 @@ import (
 
 func (connectionManager *Manager) attachAccount(ctx context.Context, client *connection) (clusterlink.Binding, error) {
 	accountID := client.binding.Identity.UserID
-	assignment, found, err := connectionManager.AccountRegistry.Lookup(ctx, accountID)
+	assignment, found, err := connectionManager.AccountOwnerRegistry.Lookup(ctx, accountID)
 	if err != nil {
 		return clusterlink.Binding{}, err
 	}

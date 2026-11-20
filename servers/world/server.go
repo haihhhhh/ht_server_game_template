@@ -21,18 +21,18 @@ func Run() error {
 		if openErr := resources.OpenDatabase(worldConfig.Base); openErr != nil {
 			return nil, openErr
 		}
-		worldOwnerRegistry, buildErr := resources.Registry(worldConfig.Base, "bosses")
+		bossOwnerRegistry, buildErr := resources.OpenOwnerRegistry(worldConfig.Base, runtime.BossOwnerNamespace)
 		if buildErr != nil {
 			return nil, buildErr
 		}
 
 		// Boss 服务托管公共状态；网络入口在服务装配完成后登记。
 		bossService := &boss.Service{
-			DB:            resources.DB,
-			WorldRegistry: worldOwnerRegistry,
-			MaxScopes:     worldConfig.MaxScopes,
-			QueueCapacity: worldConfig.QueueCapacity,
-			SaveInterval:  time.Duration(worldConfig.SaveSeconds) * time.Second,
+			DB:                resources.DB,
+			BossOwnerRegistry: bossOwnerRegistry,
+			MaxScopes:         worldConfig.MaxScopes,
+			QueueCapacity:     worldConfig.QueueCapacity,
+			SaveInterval:      time.Duration(worldConfig.SaveSeconds) * time.Second,
 		}
 		worldApp, buildErr := runtime.NewApp(
 			"world",

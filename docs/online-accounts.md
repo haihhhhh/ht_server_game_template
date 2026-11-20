@@ -24,7 +24,7 @@ sequenceDiagram
     A-->>G: 返回当前绑定和上一个绑定
 ```
 
-竞争首次分配时，只有取得归属的节点加载账号。候选回复已有其他负责人时，网关最多向该负责人转交一次关联请求。归属或 RPC 结果未知时返回错误。同账号顶号保留已加载的资料。game 的归属另存在 `accounts`，与 `account-owners` 分开。[网关关联入口](../servers/gateway/internal/connection/account.go) · [账号管理器](../servers/account/internal/account/account_manager.go)
+竞争首次分配时，只有取得归属的节点加载账号。候选回复已有其他负责人时，网关最多向该负责人转交一次关联请求。归属或 RPC 结果未知时返回错误。同账号顶号保留已加载的资料。同一个账号 ID 在 `account-owners` 下可以指向 account2，在 `game-owners` 下可以指向 game3。登录成功但还没进入过角色时，可以只有前一条记录。[网关关联入口](../servers/gateway/internal/connection/account.go) · [账号管理器](../servers/account/internal/account/account_manager.go)
 
 ## 修改、保存和释放
 

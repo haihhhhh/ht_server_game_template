@@ -23,7 +23,10 @@ func (playerManager *PlayerManager) load(ctx context.Context, account int64, zon
 	components, err := modules.Load(
 		*selected,
 		data,
-		modules.World{App: playerManager.App, Registry: playerManager.WorldRegistry},
+		modules.World{
+			App:               playerManager.App,
+			BossOwnerRegistry: playerManager.BossOwnerRegistry,
+		},
 		playerManager.ConfigTables,
 		modules.PlayerTime{
 			BusinessNow:    playerManager.Clock.Now,

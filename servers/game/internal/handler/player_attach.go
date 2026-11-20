@@ -77,14 +77,14 @@ func (sessions *PlayerSessionRPC) attach(ctx context.Context, account int64, com
 	var assigned placement.Assignment
 	if fresh && command.Claim {
 		// 先记住本次编号，即使登记回包丢失，也能仅撤销自己的候选。
-		assigned, err = sessions.GameRegistry.Claim(ctx, target)
+		assigned, err = sessions.GameOwnerRegistry.Claim(ctx, target)
 		if err != nil {
 			sessions.startExit(ctx, account, entry, target, binding, false)
 			return nil, err
 		}
 	} else {
 		var found bool
-		assigned, found, err = sessions.GameRegistry.Lookup(ctx, target.Scope)
+		assigned, found, err = sessions.GameOwnerRegistry.Lookup(ctx, target.Scope)
 		if err != nil {
 			return nil, err
 		}

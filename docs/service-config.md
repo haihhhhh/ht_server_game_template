@@ -8,10 +8,10 @@
 | --- | --- | --- |
 | gateway | WebSocket、在线连接、账号和玩家的归属登记查询。 | `address` 为 `127.0.0.1:3250`，`max_sessions` 为 128。下线通知完成前仍占名额，同网关顶号复用账号条目。 |
 | account | MySQL、发号器、`account-owners` 归属、逻辑区目录。 | `max_accounts` 128，`account_queue` 64，`save_seconds` 10，`zones` 默认一个开放的 `default` 区。 |
-| game | MySQL、发号器、Luban 表、`accounts` 玩家归属、`bosses` 公共状态归属。 | `roles_per_zone` 1，`max_players` 128，`player_queue` 64，`tick_ms` 1000，`save_seconds` 10。 |
+| game | MySQL、发号器、Luban 表、`game-owners` 玩家归属、`bosses` 公共状态归属。 | `roles_per_zone` 1，`max_players` 128，`player_queue` 64，`tick_ms` 1000，`save_seconds` 10。 |
 | world | MySQL、`bosses` 归属和 Boss 内存状态。 | `max_scopes` 128，`queue_capacity` 64，`save_seconds` 10。 |
 
-四个服务均连接 NATS 和 etcd 并使用环境业务时钟。`db_queues` 默认为 4，打开数据库时接受 1–8。只有 game 打开 `tables` 指定的表包，默认目录为 `tables/exported`。网关的 `accounts` 登记按账号 ID 指向 game，`account-owners` 登记指向在线账号所在的 account。样例见 [configs](../configs/)。
+四个服务均连接 NATS 和 etcd 并使用环境业务时钟。`db_queues` 默认为 4，打开数据库时接受 1–8。只有 game 打开 `tables` 指定的表包，默认目录为 `tables/exported`。网关用同一个账号 ID 查两个目录：`account-owners` 给出负责在线账号的 account 节点，`game-owners` 给出负责在线玩家的 game 节点。样例见 [configs](../configs/)。
 
 `zones` 中每项含 `id`、`name` 和 `open`。共 1–100 项，ID 唯一，ID 和名称分别最多 64、128 字节。各 account 实例使用同一份区服配置。玩家 Tick 按进入后经过的时间触发；慢请求跨过多个周期时合并为一次。周期保存从每次尝试结束起重新计时。详见[玩家模块](player-modules.md)。
 

@@ -28,17 +28,17 @@ type bossState struct {
 
 // Service 是项目公共业务；每个 Boss 范围一个循环，公共状态不随玩家离线释放。
 type Service struct {
-	App           *app.App
-	DB            *database.Service
-	WorldRegistry *placement.Registry
-	MaxScopes     int
-	QueueCapacity int
-	SaveInterval  time.Duration
-	loop          *execution.Executor[*bossState]
-	mu            sync.Mutex
-	states        map[string]*bossState
-	preparing     map[string]*bossClaim
-	closing       bool
+	App               *app.App
+	DB                *database.Service
+	BossOwnerRegistry *placement.Registry
+	MaxScopes         int
+	QueueCapacity     int
+	SaveInterval      time.Duration
+	loop              *execution.Executor[*bossState]
+	mu                sync.Mutex
+	states            map[string]*bossState
+	preparing         map[string]*bossClaim
+	closing           bool
 }
 
 func (bossService *Service) Init(context.Context) error {
@@ -115,7 +115,7 @@ func (bossService *Service) closeBoss(ctx context.Context, state *bossState) err
 	if err := bossService.saveBeforeRelease(ctx, state); err != nil {
 		return fmt.Errorf("final save: %w", err)
 	}
-	released, err := bossService.WorldRegistry.Release(ctx, state.assignment)
+	released, err := bossService.BossOwnerRegistry.Release(ctx, state.assignment)
 	if err != nil {
 		return fmt.Errorf("release assignment: %w", err)
 	}

@@ -17,10 +17,10 @@ import (
 // AccountSessionRPC 处理在线账号绑定、目录查询和断线通知。
 type AccountSessionRPC struct {
 	component.Base
-	App              *app.App
-	AccountManager   *account.AccountManager
-	AccountRegistry  *placement.Registry
-	DirectoryService *directory.Service
+	App                  *app.App
+	AccountManager       *account.AccountManager
+	AccountOwnerRegistry *placement.Registry
+	DirectoryService     *directory.Service
 }
 
 func (accountsHandler *AccountSessionRPC) Attach(ctx context.Context, q *wrappers.BytesValue) (*wrappers.BytesValue, error) {
@@ -64,7 +64,7 @@ func (accountsHandler *AccountSessionRPC) decode(ctx context.Context, q *wrapper
 	if command.Claim {
 		return placement.Assignment{}, binding, access.ErrForbidden
 	}
-	assignment, found, err := accountsHandler.AccountRegistry.Lookup(ctx, binding.Identity.UserID)
+	assignment, found, err := accountsHandler.AccountOwnerRegistry.Lookup(ctx, binding.Identity.UserID)
 	if err != nil {
 		return assignment, binding, err
 	}

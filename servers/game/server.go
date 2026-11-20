@@ -31,11 +31,11 @@ func Run() error {
 		if openErr := resources.OpenTables(gameConfig.Base); openErr != nil {
 			return nil, openErr
 		}
-		gameOwnerRegistry, buildErr := resources.Registry(gameConfig.Base, "accounts")
+		gameOwnerRegistry, buildErr := resources.OpenOwnerRegistry(gameConfig.Base, runtime.GameOwnerNamespace)
 		if buildErr != nil {
 			return nil, buildErr
 		}
-		worldOwnerRegistry, buildErr := resources.Registry(gameConfig.Base, "bosses")
+		bossOwnerRegistry, buildErr := resources.OpenOwnerRegistry(gameConfig.Base, runtime.BossOwnerNamespace)
 		if buildErr != nil {
 			return nil, buildErr
 		}
@@ -48,19 +48,19 @@ func Run() error {
 			Initialize:  storage.RoleInitializer(),
 		}
 		playerManager := &player.PlayerManager{
-			ConfigTables:  resources.Data,
-			Clock:         resources.Clock,
-			DB:            resources.DB,
-			RoleService:   roleService,
-			WorldRegistry: worldOwnerRegistry,
-			MaxPlayers:    gameConfig.MaxPlayers,
-			QueueCapacity: gameConfig.PlayerQueue,
-			TickInterval:  time.Duration(gameConfig.TickMS) * time.Millisecond,
-			SaveInterval:  time.Duration(gameConfig.SaveSeconds) * time.Second,
+			ConfigTables:      resources.Data,
+			Clock:             resources.Clock,
+			DB:                resources.DB,
+			RoleService:       roleService,
+			BossOwnerRegistry: bossOwnerRegistry,
+			MaxPlayers:        gameConfig.MaxPlayers,
+			QueueCapacity:     gameConfig.PlayerQueue,
+			TickInterval:      time.Duration(gameConfig.TickMS) * time.Millisecond,
+			SaveInterval:      time.Duration(gameConfig.SaveSeconds) * time.Second,
 		}
 		playerSessions := &handler.PlayerSessionRPC{
-			PlayerManager: playerManager,
-			GameRegistry:  gameOwnerRegistry,
+			PlayerManager:     playerManager,
+			GameOwnerRegistry: gameOwnerRegistry,
 		}
 		gameApp, buildErr := runtime.NewApp(
 			"game",

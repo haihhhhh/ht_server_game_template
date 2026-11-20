@@ -30,12 +30,12 @@ type owned struct {
 // 进入角色和普通玩法在核对归属后交给 PlayerManager。
 type PlayerSessionRPC struct {
 	component.Base
-	App           *app.App
-	PlayerManager *player.PlayerManager
-	GameRegistry  *placement.Registry
-	mu            sync.Mutex
-	users         map[int64]*owned
-	closing       bool
+	App               *app.App
+	PlayerManager     *player.PlayerManager
+	GameOwnerRegistry *placement.Registry
+	mu                sync.Mutex
+	users             map[int64]*owned
+	closing           bool
 }
 
 func (playerSessionRPC *PlayerSessionRPC) Dispatch(ctx context.Context, requestPacket *wrappers.BytesValue) (*wrappers.BytesValue, error) {
@@ -125,7 +125,7 @@ func (playerSessionRPC *PlayerSessionRPC) receive(ctx context.Context, requestPa
 
 // checkOwner 核对目标节点、请求中的分配编号和本地记录的 etcd 版本。
 func (playerSessionRPC *PlayerSessionRPC) checkOwner(ctx context.Context, scope, allocationID string, local placement.Assignment) (placement.Assignment, error) {
-	assigned, found, err := playerSessionRPC.GameRegistry.Lookup(ctx, scope)
+	assigned, found, err := playerSessionRPC.GameOwnerRegistry.Lookup(ctx, scope)
 	if err != nil {
 		return assigned, err
 	}

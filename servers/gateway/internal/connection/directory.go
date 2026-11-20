@@ -51,7 +51,7 @@ func (connectionManager *Manager) CreateRole(ctx context.Context, req *pb.Create
 			return err
 		}
 		accountID := client.binding.Identity.UserID
-		assigned, found, err := connectionManager.GameRegistry.Lookup(ctx, accountID)
+		assigned, found, err := connectionManager.GameOwnerRegistry.Lookup(ctx, accountID)
 		if err != nil {
 			return err
 		}

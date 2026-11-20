@@ -105,6 +105,6 @@ func (accountManager *AccountManager) releaseAssignment(assignment placement.Ass
 	}()
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	_, err = accountManager.AccountRegistry.Release(ctx, assignment)
+	_, err = accountManager.AccountOwnerRegistry.Release(ctx, assignment)
 	return err
 }

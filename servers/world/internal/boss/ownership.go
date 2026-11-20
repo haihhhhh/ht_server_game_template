@@ -82,7 +82,7 @@ func (bossService *Service) prepare(ctx context.Context, candidate placement.Ass
 		}
 	}()
 
-	owner, err = bossService.WorldRegistry.Claim(ctx, candidate)
+	owner, err = bossService.BossOwnerRegistry.Claim(ctx, candidate)
 	if err != nil {
 		return placement.Assignment{}, err
 	}
@@ -122,7 +122,7 @@ func (bossService *Service) releaseCandidate(candidate placement.Assignment) (er
 	}()
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	_, err = bossService.WorldRegistry.Release(ctx, candidate)
+	_, err = bossService.BossOwnerRegistry.Release(ctx, candidate)
 	return err
 }
 

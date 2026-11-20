@@ -22,7 +22,7 @@ func (*Module) Name() string {
 	return "challenge"
 }
 func (challengeModule *Module) AfterLoad() error {
-	if challengeModule.world.App == nil || challengeModule.world.Registry == nil || challengeModule.zone == "" {
+	if challengeModule.world.App == nil || challengeModule.world.BossOwnerRegistry == nil || challengeModule.zone == "" {
 		return errors.New("challenge: missing world dependencies or zone")
 	}
 	if challengeModule.data.RoleID <= 0 || challengeModule.data.Remaining < 0 {

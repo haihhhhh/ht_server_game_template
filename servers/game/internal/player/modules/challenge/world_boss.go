@@ -18,7 +18,7 @@ func (challengeModule *Module) AttackBoss(ctx context.Context) (*pb.AttackBossRe
 		return nil, errcode.ErrNoChallenges
 	}
 	scope := worldlink.Scope(challengeModule.zone)
-	assigned, found, err := challengeModule.world.Registry.Lookup(ctx, scope)
+	assigned, found, err := challengeModule.world.BossOwnerRegistry.Lookup(ctx, scope)
 	if err != nil {
 		return nil, err
 	}

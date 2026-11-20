@@ -15,7 +15,7 @@ import (
 	perror "github.com/topfreegames/pitaya/v2/errors"
 )
 
-func (connectionManager *Manager) attach(ctx context.Context, client *connection, enteringRole bool) (clusterlink.Binding, error) {
+func (connectionManager *Manager) attachGame(ctx context.Context, client *connection, enteringRole bool) (clusterlink.Binding, error) {
 	if _, err := access.FromContext(ctx); err != nil {
 		return clusterlink.Binding{}, err
 	}
@@ -28,7 +28,7 @@ func (connectionManager *Manager) attach(ctx context.Context, client *connection
 		return clusterlink.Binding{}, errors.New("login result unconfirmed; reconnect required")
 	}
 	accountID := client.binding.Identity.UserID
-	assigned, found, err := connectionManager.GameRegistry.Lookup(ctx, accountID)
+	assigned, found, err := connectionManager.GameOwnerRegistry.Lookup(ctx, accountID)
 	if err != nil {
 		return clusterlink.Binding{}, err
 	}
@@ -106,7 +106,7 @@ func (connectionManager *Manager) ForwardPlayer(ctx context.Context, route strin
 			if err := connectionManager.directory(ctx, client, clusterlink.Admit, enter, new(pb.ListRolesRep)); err != nil {
 				return err
 			}
-			if _, err := connectionManager.attach(ctx, client, true); err != nil {
+			if _, err := connectionManager.attachGame(ctx, client, true); err != nil {
 				return err
 			}
 		}

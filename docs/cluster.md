@@ -12,12 +12,12 @@ sequenceDiagram
     C->>G: Account.Login
     G->>A: 验证凭据，取得账号 ID
     G->>G: 预留下线容量，执行 Pitaya Bind
-    G->>E: 查账号归属
+    G->>E: 按账号 ID 查 account-owners
     Note over G: 无归属时，从已发现的 account 节点中选候选
     G->>A: 关联账号和本次连接
     A->>E: 首次关联先预留容量，再登记归属
     A-->>G: 确认绑定与登录次序
-    G->>E: 查已有玩家归属
+    G->>E: 按账号 ID 查 game-owners
     opt 已有 game 负责人
         G->>P: 换绑到本次连接
         P-->>G: 确认绑定
@@ -27,7 +27,7 @@ sequenceDiagram
     G-->>C: LoginRep
     C->>G: 查区、列角色，然后请求 Enter
     G->>A: 校验区服和角色准入
-    G->>E: 查玩家归属
+    G->>E: 按账号 ID 查 game-owners
     Note over G: 无归属时，从已发现的 game 节点中选候选
     G->>P: 确认当前连接与玩家归属
     P->>E: 首次关联先预留容量，再登记归属

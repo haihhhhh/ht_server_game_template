@@ -33,7 +33,7 @@ type accountSlot struct {
 // AccountManager 管理本节点在线账号；DB 等待不持有索引锁，也不占用账号循环。
 type AccountManager struct {
 	DB                         *database.Service
-	AccountRegistry            *placement.Registry
+	AccountOwnerRegistry       *placement.Registry
 	MaxAccounts, QueueCapacity int
 	SaveInterval               time.Duration
 	mu                         sync.Mutex
@@ -42,7 +42,7 @@ type AccountManager struct {
 }
 
 func (accountManager *AccountManager) Init(context.Context) error {
-	if accountManager.DB == nil || accountManager.AccountRegistry == nil ||
+	if accountManager.DB == nil || accountManager.AccountOwnerRegistry == nil ||
 		accountManager.MaxAccounts < 1 || accountManager.QueueCapacity < 1 ||
 		accountManager.SaveInterval <= 0 {
 		return errors.New("account: invalid manager configuration")
@@ -125,7 +125,7 @@ func (accountManager *AccountManager) Attach(ctx context.Context, assignment pla
 	if err != nil {
 		if claim && errors.Is(err, access.ErrForbidden) {
 			// 两个网关可能选中同一节点。只返回仍在 etcd 上的实际归属。
-			owner, found, lookupErr := accountManager.AccountRegistry.Lookup(ctx, assignment.Scope)
+			owner, found, lookupErr := accountManager.AccountOwnerRegistry.Lookup(ctx, assignment.Scope)
 			if lookupErr != nil {
 				return clusterlink.Reply{}, lookupErr
 			}
@@ -142,10 +142,10 @@ func (accountManager *AccountManager) Attach(ctx context.Context, assignment pla
 	if fresh && claim {
 		// 本机已给这个账号留出名额；只有赢得归属后才读取账号数据。
 		accountEntry.releaseOnExit = true
-		owner, err = accountManager.AccountRegistry.Claim(ctx, assignment)
+		owner, err = accountManager.AccountOwnerRegistry.Claim(ctx, assignment)
 		found = err == nil
 	} else {
-		owner, found, err = accountManager.AccountRegistry.Lookup(ctx, assignment.Scope)
+		owner, found, err = accountManager.AccountOwnerRegistry.Lookup(ctx, assignment.Scope)
 	}
 	ownsAssignment := found && owner.ServerID == assignment.ServerID && owner.AllocationID == assignment.AllocationID
 	if fresh && err == nil {

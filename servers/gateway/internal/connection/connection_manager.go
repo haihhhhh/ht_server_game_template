@@ -45,14 +45,15 @@ type accountEntry struct {
 }
 
 type Manager struct {
-	App              *app.App
-	GameRegistry     *placement.Registry
-	AccountRegistry  *placement.Registry
-	MaxSessions      int
-	mu               sync.Mutex
-	users            map[int64]*accountEntry
-	disconnectQueues [DisconnectQueueCount]*persistence.Queue
-	stopping         bool
+	App *app.App
+	// 两张归属表都按账号 ID 查询，分别找到管理玩家角色的 game 和管理在线账号的 account。
+	GameOwnerRegistry    *placement.Registry
+	AccountOwnerRegistry *placement.Registry
+	MaxSessions          int
+	mu                   sync.Mutex
+	users                map[int64]*accountEntry
+	disconnectQueues     [DisconnectQueueCount]*persistence.Queue
+	stopping             bool
 }
 
 func (connectionManager *Manager) Init(context.Context) error {
@@ -265,7 +266,7 @@ func (connectionManager *Manager) bindBackends(ctx context.Context, entry *conne
 	if err != nil {
 		return err
 	}
-	previousGame, err := connectionManager.attach(ctx, entry, false)
+	previousGame, err := connectionManager.attachGame(ctx, entry, false)
 	if err != nil {
 		return err
 	}

@@ -27,10 +27,10 @@ func registerRoutes(
 	}
 	return accountApp.RegisterRemote(
 		&handler.AccountSessionRPC{
-			App:              accountApp,
-			AccountManager:   accountManager,
-			AccountRegistry:  accountOwnerRegistry,
-			DirectoryService: directoryService,
+			App:                  accountApp,
+			AccountManager:       accountManager,
+			AccountOwnerRegistry: accountOwnerRegistry,
+			DirectoryService:     directoryService,
 		},
 		component.WithName("Accounts"),
 	)

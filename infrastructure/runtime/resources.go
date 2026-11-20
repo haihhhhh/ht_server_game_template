@@ -95,12 +95,20 @@ func (resources *Resources) OpenIDGenerator(baseConfig config.Base) (*idgen.Gene
 	return generator, nil
 }
 
-func (resources *Resources) Registry(baseConfig config.Base, name string) (*placement.Registry, error) {
+// 这些目录位于 /ht-game/<环境前缀>/ 下。两个服务都按账号 ID 查归属，但各自管理不同的在线状态。
+const (
+	AccountOwnerNamespace = "account-owners" // 账号 ID → 管理在线账号的 account 节点。
+	GameOwnerNamespace    = "game-owners"    // 账号 ID → 管理在线玩家的 game 节点。
+	BossOwnerNamespace    = "bosses"         // Boss 的业务范围 → 管理该 Boss 的 world 节点。
+)
+
+// OpenOwnerRegistry 让查询方和负责登记、释放的服务访问同一份 etcd 归属记录。
+func (resources *Resources) OpenOwnerRegistry(baseConfig config.Base, namespace string) (*placement.Registry, error) {
 	client, err := resources.discoveryClient(baseConfig)
 	if err != nil {
 		return nil, err
 	}
-	return placement.New(client, "/ht-game/"+baseConfig.Prefix+"/"+name, 3*time.Second)
+	return placement.New(client, "/ht-game/"+baseConfig.Prefix+"/"+namespace, 3*time.Second)
 }
 
 // 装配失败时尚未交给 host；启动后由 host 关闭 DB，etcd 在业务停止后关闭。

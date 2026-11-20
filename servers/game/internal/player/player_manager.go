@@ -45,7 +45,7 @@ type PlayerManager struct {
 	ConfigTables           *tables.Module[gamedata.Data]
 	Clock                  *gameclock.Clock
 	App                    *app.App
-	WorldRegistry          *placement.Registry
+	BossOwnerRegistry      *placement.Registry
 	MaxPlayers             int
 	QueueCapacity          int
 	TickInterval           time.Duration
