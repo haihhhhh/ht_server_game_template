@@ -37,7 +37,7 @@ func configureAuthentication(gatewayApp *app.App, connectionManager *connection.
 	}
 	return gatewayApp.ConfigureAuthentication(
 		access.Options{
-			Scope:              "local",
+			Scope:              access.ScopeLocal,
 			Policy:             access.ReplaceOld,
 			MaxSessions:        maxSessions,
 			MaxCredentialBytes: 128,
