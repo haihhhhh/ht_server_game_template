@@ -23,7 +23,7 @@
 | `HT_NATS_USER`、`HT_NATS_PASSWORD` | 各个服务进程都需要的 NATS 凭据。 |
 | `HT_MYSQL_DSN` | account、game、world 的数据库连接串，必须带库名。 |
 | `HT_DEV_TICKET` | account 和示例客户端使用相同的开发票据。 |
-| `HT_INSTANCE`、`HT_LOG_LEVEL` | 分别覆盖实例日志标识和业务日志等级。`instance` 留空时生成本次进程的标识。实例日志标识与 Pitaya 发给本次运行的 `server_id` 各有用途。 |
+| `HT_INSTANCE`、`HT_LOG_LEVEL` | 分别覆盖实例日志标识和进程日志等级，对业务与 Pitaya 日志一起生效。`instance` 留空时生成本次进程的标识。实例日志标识与 Pitaya 发给本次运行的 `server_id` 各有用途。 |
 | `HT_DIAGNOSTICS_ADDR`、`HT_DIAGNOSTICS_TOKEN`、`HT_PPROF`、`HT_TRACE` | 控制回环诊断端口、访问凭据、性能采样和链路追踪，见[日志与诊断](observability.md)。 |
 
 ## 发号节点 id_node

@@ -39,6 +39,8 @@ func Run(serviceType string, baseConfig config.Base, build func(*Resources) (*ap
 		}
 	}()
 	slog.SetDefault(logger)
+	// Jaeger 初始化也会写 Pitaya 日志，需在初始化之前接入项目日志。
+	observability.UsePitayaLogger()
 	if baseConfig.Trace {
 		traceCloser, traceErr := jaeger.Configure(jaeger.Options{
 			ServiceName: "ht-" + serviceType,
