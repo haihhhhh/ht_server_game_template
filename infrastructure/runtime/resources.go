@@ -15,6 +15,7 @@ import (
 	"github.com/haihhhhh/ht_server_game_template/common/gamedata"
 	"github.com/haihhhhh/ht_server_game_template/infrastructure/config"
 	"github.com/haihhhhh/ht_server_game_template/infrastructure/database"
+	"github.com/haihhhhh/ht_server_game_template/infrastructure/logging"
 	clientv3 "go.etcd.io/etcd/client/v3"
 )
 
@@ -68,6 +69,7 @@ func (resources *Resources) discoveryClient(baseConfig config.Base) (*clientv3.C
 		client, err := clientv3.New(clientv3.Config{
 			Endpoints:   []string{baseConfig.Etcd},
 			DialTimeout: 3 * time.Second,
+			Logger:      logging.EtcdLogger(resources.Logger),
 		})
 		if err != nil {
 			return nil, err

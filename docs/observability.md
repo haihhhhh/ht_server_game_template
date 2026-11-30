@@ -30,6 +30,8 @@
 
 服务启动时的命令提示按 Info 记录，字段为 `component=console`。未知命令按 Warn 记录，配置表重载失败按 Error 记录。手动输入 `status` 或 `clock` 时，查询结果直接返回当前终端，因此日志只写文件或等级设为 Warn 时也能查看。
 
+模板创建的 etcd 客户端和 MySQL 驱动也使用服务日志。可以按 `component=etcd` 查重试次数和 gRPC 错误码，按 `component=database`、`stage=driver` 查驱动异常。Pitaya v2.11.24 的服务发现另建了一个 etcd 客户端，上游把该客户端的底层错误写到标准错误，未提供配置其日志器的入口。
+
 两者共用 `console` 和 `file` 指定的输出，文件达到轮转条件时，保留当前文件和至多 `backups` 个备份。`max_mb` 范围 1–1024 MiB，`backups` 为 1–20。文件打不开会导致启动失败；运行中写入失败时尝试向标准错误输出，输出故障提示每分钟至多一次。日志为同步写入，慢磁盘会延长调用时间。
 
 请求处理中用 `observability.Logger(ctx)` 保留 `request_id`，按 `component` 和 `stage` 查找同一请求或一次保存的执行过程。周期保存有自己的批次标识。入队日志说明队列已接收任务；要判断数据库写入，请看执行结果。排查连接时，Debug 可看到 Pitaya 的会话建立和握手事件。即使在 Debug 级别，也应避免把凭据、请求原包和回包正文写进业务日志。
