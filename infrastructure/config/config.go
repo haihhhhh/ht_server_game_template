@@ -25,7 +25,7 @@ type Base struct {
 	DSN            string         `json:"mysql_dsn,omitempty"`
 	Instance       string         `json:"instance"`
 	Log            logging.Config `json:"log"`
-	// 以下字段由进程环境提供。
+	// 以下字段由进程环境提供，NATS 密码也可从指定的文件读取。
 	NATSUser           string `json:"-"`
 	NATSPassword       string `json:"-"`
 	DevTicket          string `json:"-"`
@@ -33,6 +33,7 @@ type Base struct {
 	DiagnosticsToken   string `json:"-"`
 	Pprof              bool   `json:"-"`
 	Trace              bool   `json:"-"`
+	natsPasswordErr    error
 }
 
 func Default() Base {
@@ -99,6 +100,10 @@ func (c *Base) Environment() {
 	}
 	c.Pprof = os.Getenv("HT_PPROF") == "1"
 	c.Trace = os.Getenv("HT_TRACE") == "1"
+	c.natsPasswordErr = nil
+	if path := os.Getenv("HT_NATS_PASSWORD_FILE"); path != "" {
+		c.NATSPassword, c.natsPasswordErr = readNATSPasswordFile(path)
+	}
 }
 func (c Base) Validate() error {
 	if c.Prefix == "" || len(c.Prefix) > 64 || strings.ContainsAny(c.Prefix, "/\\") || len(c.Instance) > 128 {

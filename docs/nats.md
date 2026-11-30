@@ -8,6 +8,8 @@ gateway、account、game 和 world 都通过 NATS 通信。同一环境的四个
 2. 在模板根目录运行 `nats-server -c ops/nats/server.conf`。该[配置文件](../ops/nats/server.conf)监听 `127.0.0.1:14222`，四个用户都在 `GAME_DEV` 消息空间。
 3. 启动每个游戏服务前，在该进程的环境中设置 `HT_NATS_USER` 和 `HT_NATS_PASSWORD`。例如 game 使用用户名 `game` 和上面为 game 设置的密码。模板将二者编码进 Pitaya RPC 客户端和服务端的连接配置，JSON 和日志中不要写密码。
 
+也可以给游戏服务设置 `HT_NATS_PASSWORD_FILE`，值为单行 UTF-8 密码文件的路径。指定文件时优先读取该文件，路径相对于启动时的工作目录；改密码后重启服务生效。
+
 ## 多地址和跨机部署
 
 `nats` 或 `HT_NATS` 接受 `nats://IP:端口`、`tls://IP:端口`，最多 16 个，逗号分隔。只填写地址，URL 内的用户名、密码、路径和查询参数会被拒绝。`tls://` 使用 NATS 客户端的系统信任证书，证书须适用于所填 IP。
