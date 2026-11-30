@@ -1,4 +1,5 @@
 {
+  "log": { "format": "custom", "level": "info" },
   "id_node": 1,
   "nats": "nats://127.0.0.1:14222",
   "etcd": "http://127.0.0.1:12379",

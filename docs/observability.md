@@ -20,7 +20,15 @@
 }
 ```
 
-`format` 支持 `json`、`text`。在启动服务前设置 `HT_LOG_LEVEL=debug`，业务和 Pitaya 同时切换到 Debug。两者共用 `console` 和 `file` 指定的输出，文件达到轮转条件时，保留当前文件和至多 `backups` 个备份。`max_mb` 范围 1–1024 MiB，`backups` 为 1–20。文件打不开会导致启动失败；运行中写入失败时尝试向标准错误输出，输出故障提示每分钟至多一次。日志为同步写入，慢磁盘会延长调用时间。
+`log.format` 支持 `json`、`custom` 和 `text`。`custom` 按时间、等级、消息和字段排成一行；`log.source` 为 `true` 时，消息前会显示文件名和行号。例如：
+
+```text
+[2026-11-24 10:30:15.042] [INFO] 服务已启动 {service : gateway} {instance : gw-1} {component : runtime}
+```
+
+`log.level` 设置最低输出等级。常用值从低到高是 `debug`、`info`、`warn`、`error`。默认 `info`，启动进程时设置的 `HT_LOG_LEVEL` 优先于文件。等级过滤同时作用于业务日志和 Pitaya 日志。
+
+两者共用 `console` 和 `file` 指定的输出，文件达到轮转条件时，保留当前文件和至多 `backups` 个备份。`max_mb` 范围 1–1024 MiB，`backups` 为 1–20。文件打不开会导致启动失败；运行中写入失败时尝试向标准错误输出，输出故障提示每分钟至多一次。日志为同步写入，慢磁盘会延长调用时间。
 
 请求处理中用 `observability.Logger(ctx)` 保留 `request_id`，按 `component` 和 `stage` 查找同一请求或一次保存的执行过程。周期保存有自己的批次标识。入队日志说明队列已接收任务；要判断数据库写入，请看执行结果。排查连接时，Debug 可看到 Pitaya 的会话建立和握手事件。即使在 Debug 级别，也应避免把凭据、请求原包和回包正文写进业务日志。
 

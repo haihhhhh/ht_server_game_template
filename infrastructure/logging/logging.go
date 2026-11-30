@@ -29,8 +29,13 @@ func Default() Config {
 }
 func (c Config) Validate() error {
 	var level slog.Level
-	if level.UnmarshalText([]byte(c.Level)) != nil || (c.Format != "json" && c.Format != "text") || (!c.Console && c.File == "") {
+	if level.UnmarshalText([]byte(c.Level)) != nil || (!c.Console && c.File == "") {
 		return errors.New("logging: invalid output or level")
+	}
+	switch c.Format {
+	case "json", "text", "custom":
+	default:
+		return errors.New("logging: format must be json, text or custom")
 	}
 	if c.MaxMB < 1 || c.MaxMB > 1024 || c.Backups < 1 || c.Backups > 20 {
 		return errors.New("logging: invalid rotation limits")
@@ -60,9 +65,14 @@ func Open(c Config, service, instance string) (*slog.Logger, io.Closer, error) {
 		Level:     level,
 		AddSource: c.Source,
 	}
-	var h slog.Handler = slog.NewJSONHandler(writer, options)
-	if c.Format == "text" {
-		h = slog.NewTextHandler(writer, options)
+	var handler slog.Handler
+	switch c.Format {
+	case "custom":
+		handler = newCustomHandler(writer, level, c.Source)
+	case "text":
+		handler = slog.NewTextHandler(writer, options)
+	default:
+		handler = slog.NewJSONHandler(writer, options)
 	}
-	return slog.New(h).With("service", service, "instance", instance), closer, nil
+	return slog.New(handler).With("service", service, "instance", instance), closer, nil
 }
