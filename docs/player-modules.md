@@ -29,7 +29,7 @@ func init() {
 - `profile` 持有角色资料、偏好和经验。改名后，保存只更新 `roles.name`；刷新角色列表读到的是已保存的名字。
 - `inventory` 持有道具数量。单种最多 1,000,000 个、最多 256 种。保存只复制变化条目，数量为零时批量删除，其余批量新增或更新。[背包保存](../servers/game/internal/player/modules/inventory/inventory.go)
 - `online_stats` 在进入时增加进入次数，在 Tick 和退出时按实际经过时长更新在线秒数，无需单独声明客户端接口。
-- `challenge` 持有个人次数，远端 world 成功返回攻击结果后才扣除一次。[世界 Boss 示例](public-service.md)
+- `challenge` 持有个人挑战次数。game 启动时打开 Boss 归属表。恢复某个角色的挑战组件时，game 调用该组件的 `BindWorld`，传入归属表和 RPC 入口。组件在 `AfterLoad` 时检查这两项依赖。攻击时由挑战组件查询 Boss 所在节点，收到 world 的成功回复后才扣次数。[game 装配入口](../servers/game/server.go) · [挑战组件装配](../servers/game/internal/player/modules/challenge/restore.go) · [世界 Boss 示例](public-service.md)
 
 业务日期使用传给回调的时刻或恢复时取得的 `components.BusinessNow`；统计在线多久使用 `components.OnlineDuration()`。GM 调整业务时钟不会改变 Tick 或保存的真实间隔。慢请求跨过多个 Tick 时只执行一次，不逐次补跑。[玩家调度](../servers/game/internal/player/tick.go)
 

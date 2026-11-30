@@ -1,6 +1,8 @@
 package challenge
 
 import (
+	"github.com/haihhhhh/ht_server_frame/app"
+	"github.com/haihhhhh/ht_server_frame/placement"
 	model "github.com/haihhhhh/ht_server_game_template/common/model/database"
 	"github.com/haihhhhh/ht_server_game_template/servers/game/internal/player/modules"
 )
@@ -11,11 +13,16 @@ var Feature = modules.Register(modules.Definition{
 	After: "online_stats",
 }, restoreChallenge)
 
-func restoreChallenge(components *modules.PlayerComponents, role model.Role, data *modules.LoadData) (*Module, error) {
+func restoreChallenge(_ *modules.PlayerComponents, role model.Role, data *modules.LoadData) (*Module, error) {
 	challenges := New(role.ID)
-	challenges.world = components.World
 	challenges.zone = role.Zone
 	challenges.Restore(data.Challenge, data.ChallengeMissing)
 
 	return challenges, nil
+}
+
+// BindWorld 把 game 的 RPC 入口和 Boss 归属表接给当前角色的挑战组件。
+func (challengeModule *Module) BindWorld(gameApp *app.App, bossOwnerRegistry *placement.Registry) {
+	challengeModule.gameApp = gameApp
+	challengeModule.bossOwnerRegistry = bossOwnerRegistry
 }

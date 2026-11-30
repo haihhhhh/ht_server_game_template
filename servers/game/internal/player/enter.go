@@ -26,14 +26,9 @@ func (playerManager *PlayerManager) load(ctx context.Context, accountID int64, z
 	if err != nil {
 		return err
 	}
-	components, err := modules.Load(
+	components, err := playerManager.ComponentLoader.Load(
 		data.Role,
 		data,
-		modules.World{
-			App:               playerManager.App,
-			BossOwnerRegistry: playerManager.BossOwnerRegistry,
-		},
-		playerManager.ConfigTables,
 		modules.PlayerTime{
 			BusinessNow:    playerManager.Clock.Now,
 			OnlineDuration: onlinePlayer.onlineDuration,

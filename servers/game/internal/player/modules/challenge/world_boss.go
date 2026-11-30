@@ -18,12 +18,12 @@ func (challengeModule *Module) AttackBoss(ctx context.Context) (*pb.AttackBossRe
 		return nil, errcode.ErrNoChallenges
 	}
 	scope := worldlink.Scope(challengeModule.zone)
-	assigned, found, err := challengeModule.world.BossOwnerRegistry.Lookup(ctx, scope)
+	assigned, found, err := challengeModule.bossOwnerRegistry.Lookup(ctx, scope)
 	if err != nil {
 		return nil, err
 	}
 	if !found {
-		candidate, selectErr := clusterlink.SelectCandidate(challengeModule.world.App, "world", scope)
+		candidate, selectErr := clusterlink.SelectCandidate(challengeModule.gameApp, "world", scope)
 		if errors.Is(selectErr, clusterlink.ErrNoCandidate) {
 			return nil, errcode.ErrWorldUnavailable
 		}
@@ -31,13 +31,13 @@ func (challengeModule *Module) AttackBoss(ctx context.Context) (*pb.AttackBossRe
 			return nil, selectErr
 		}
 		// 候选 world 只认领，不扣血；并发竞争时返回已经胜出的节点。
-		assigned, err = worldlink.Claim(ctx, challengeModule.world.App, candidate)
+		assigned, err = worldlink.Claim(ctx, challengeModule.gameApp, candidate)
 		if err != nil {
 			return nil, err
 		}
 	}
 	// 伤害属于项目计算，这里固定十点展示调用流程，不接受客户端传入。
-	result, err := worldlink.CallAttack(ctx, challengeModule.world.App, assigned.ServerID, worldlink.Attack{
+	result, err := worldlink.CallAttack(ctx, challengeModule.gameApp, assigned.ServerID, worldlink.Attack{
 		Scope:      scope,
 		Allocation: assigned.AllocationID,
 		Damage:     10,

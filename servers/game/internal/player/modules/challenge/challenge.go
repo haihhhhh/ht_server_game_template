@@ -4,6 +4,8 @@ import (
 	"errors"
 	"time"
 
+	"github.com/haihhhhh/ht_server_frame/app"
+	"github.com/haihhhhh/ht_server_frame/placement"
 	model "github.com/haihhhhh/ht_server_game_template/common/model/database"
 	"github.com/haihhhhh/ht_server_game_template/servers/game/internal/player/modules"
 	"gorm.io/gorm"
@@ -12,17 +14,18 @@ import (
 
 // Module 保存个人挑战次数及已装配的 world 调用依赖，不包含每日重置业务。
 type Module struct {
-	world modules.World
-	zone  string
-	data  model.PlayerChallenge
-	dirty bool
+	gameApp           *app.App
+	bossOwnerRegistry *placement.Registry
+	zone              string
+	data              model.PlayerChallenge
+	dirty             bool
 }
 
 func (*Module) Name() string {
 	return "challenge"
 }
 func (challengeModule *Module) AfterLoad() error {
-	if challengeModule.world.App == nil || challengeModule.world.BossOwnerRegistry == nil || challengeModule.zone == "" {
+	if challengeModule.gameApp == nil || challengeModule.bossOwnerRegistry == nil || challengeModule.zone == "" {
 		return errors.New("challenge: missing world dependencies or zone")
 	}
 	if challengeModule.data.RoleID <= 0 || challengeModule.data.Remaining < 0 {

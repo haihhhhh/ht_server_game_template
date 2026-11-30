@@ -14,14 +14,12 @@ import (
 	"github.com/haihhhhh/ht_server_frame/app"
 	"github.com/haihhhhh/ht_server_frame/execution"
 	"github.com/haihhhhh/ht_server_frame/gameclock"
-	"github.com/haihhhhh/ht_server_frame/placement"
-	"github.com/haihhhhh/ht_server_frame/tables"
 	"github.com/haihhhhh/ht_server_game_template/common/clusterlink"
 	"github.com/haihhhhh/ht_server_game_template/common/errcode"
-	"github.com/haihhhhh/ht_server_game_template/common/gamedata"
 	pb "github.com/haihhhhh/ht_server_game_template/common/protocol/generated"
 	"github.com/haihhhhh/ht_server_game_template/infrastructure/database"
 	"github.com/haihhhhh/ht_server_game_template/infrastructure/logging"
+	"github.com/haihhhhh/ht_server_game_template/servers/game/internal/player/modules"
 	"github.com/haihhhhh/ht_server_game_template/servers/game/internal/player/storage"
 )
 
@@ -45,10 +43,9 @@ type onlinePlayerEntry struct {
 // PlayerManager 按账号管理当前连接绑定，以及该账号进入的角色及其业务循环。
 // 账号可以先绑定连接再选角，因此有绑定时不一定已经有在线 Player。
 type PlayerManager struct {
-	ConfigTables           *tables.Module[gamedata.Data]
+	ComponentLoader        modules.Loader
 	Clock                  *gameclock.Clock
 	App                    *app.App
-	BossOwnerRegistry      *placement.Registry
 	MaxPlayers             int
 	QueueCapacity          int
 	TickInterval           time.Duration

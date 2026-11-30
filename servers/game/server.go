@@ -11,6 +11,8 @@ import (
 	"github.com/haihhhhh/ht_server_game_template/servers/game/internal/config"
 	"github.com/haihhhhh/ht_server_game_template/servers/game/internal/handler"
 	"github.com/haihhhhh/ht_server_game_template/servers/game/internal/player"
+	"github.com/haihhhhh/ht_server_game_template/servers/game/internal/player/modules"
+	"github.com/haihhhhh/ht_server_game_template/servers/game/internal/player/modules/challenge"
 )
 
 func Run() error {
@@ -39,14 +41,12 @@ func Run() error {
 		}
 
 		playerManager := &player.PlayerManager{
-			BossOwnerRegistry: bossOwnerRegistry,
-			ConfigTables:      resources.Data,
-			Clock:             resources.Clock,
-			DB:                resources.DB,
-			MaxPlayers:        gameConfig.MaxPlayers,
-			QueueCapacity:     gameConfig.PlayerQueue,
-			TickInterval:      time.Duration(gameConfig.TickMS) * time.Millisecond,
-			SaveInterval:      time.Duration(gameConfig.SaveSeconds) * time.Second,
+			Clock:         resources.Clock,
+			DB:            resources.DB,
+			MaxPlayers:    gameConfig.MaxPlayers,
+			QueueCapacity: gameConfig.PlayerQueue,
+			TickInterval:  time.Duration(gameConfig.TickMS) * time.Millisecond,
+			SaveInterval:  time.Duration(gameConfig.SaveSeconds) * time.Second,
 		}
 		playerSessions := &handler.PlayerSessionRPC{
 			PlayerManager:     playerManager,
@@ -72,6 +72,14 @@ func Run() error {
 			return nil, buildErr
 		}
 		playerManager.App = gameApp
+		playerManager.ComponentLoader = modules.Loader{
+			ConfigTables: resources.Data,
+			BindServices: func(module modules.Module) {
+				if challengeModule, ok := module.(*challenge.Module); ok {
+					challengeModule.BindWorld(gameApp, bossOwnerRegistry)
+				}
+			},
+		}
 		playerSessions.App = gameApp
 		return gameApp, registerRoutes(gameApp, playerSessions)
 	})
