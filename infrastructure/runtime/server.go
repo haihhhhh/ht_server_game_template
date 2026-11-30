@@ -87,14 +87,12 @@ func Run(serviceType string, baseConfig config.Base, build func(*Resources) (*ap
 	if err != nil {
 		return err
 	}
-	if err = application.ConfigureProtocol(catalog, map[string]string{
-
-		"Account": "gateway",
-
-		"Roles": "gateway",
-
-		"Player": "gateway",
-	}); err != nil {
+	// 模板的客户端协议统一由 gateway 接收，组件名来自生成的协议目录。
+	serviceBindings := make(map[string]string)
+	for _, method := range catalog.Definition().Methods {
+		serviceBindings[method.Service] = "gateway"
+	}
+	if err = application.ConfigureProtocol(catalog, serviceBindings); err != nil {
 		return err
 	}
 	// Start 后若收尾未确认，由进程退出回收资源，不能提前关闭仍在使用的数据库。
