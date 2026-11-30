@@ -6,18 +6,18 @@ import pb "github.com/haihhhhh/ht_server_game_template/common/protocol/generated
 type Action string
 
 const (
-	Attach      Action = "attach"
-	Disconnect  Action = "disconnect"
-	Enter       Action = "enter"
-	Leave       Action = "leave"
-	Current     Action = "current"
-	Preferences Action = "preferences"
-	AttackBoss  Action = "attack-boss"
-	UseExpItem  Action = "use-exp-item"
-	Check       Action = "check"
-	Zones       Action = "zones"
-	Roles       Action = "roles"
-	Admit       Action = "admit"
+	Attach              Action = "attach"
+	Disconnect          Action = "disconnect"
+	Enter               Action = "enter"
+	Leave               Action = "leave"
+	Current             Action = "current"
+	Preferences         Action = "preferences"
+	AttackBoss          Action = "attack-boss"
+	UseExpItem          Action = "use-exp-item"
+	CheckAccountBinding Action = "check"
+	ListZones           Action = "zones"
+	ListRolesInZone     Action = "roles"
+	CheckGameEntry      Action = "admit"
 )
 
 func (a Action) IsGame() bool {
@@ -29,9 +29,9 @@ func (a Action) IsGame() bool {
 	}
 }
 
-func (a Action) IsDirectory() bool {
+func (a Action) IsAccountSessionCommand() bool {
 	switch a {
-	case Check, Zones, Roles, Admit:
+	case CheckAccountBinding, ListZones, ListRolesInZone, CheckGameEntry:
 		return true
 	default:
 		return false

@@ -32,11 +32,11 @@ func (c Command) Request() (proto.Message, error) {
 func (action Action) newRequest() (proto.Message, error) {
 	var request proto.Message
 	switch action {
-	case Enter, Roles, Admit:
+	case Enter, ListRolesInZone, CheckGameEntry:
 		request = new(pb.EnterReq)
-	case Current, Check:
+	case Current, CheckAccountBinding:
 		request = new(pb.CurrentReq)
-	case Zones:
+	case ListZones:
 		request = new(pb.ListZonesReq)
 	case Leave:
 		request = new(pb.LeaveReq)

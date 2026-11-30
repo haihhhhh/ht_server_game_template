@@ -22,9 +22,7 @@ type Account struct {
 
 func (accountHandler *Account) ListZones(ctx context.Context, req *pb.ListZonesReq) (*pb.ListZonesRep, error) {
 	return app.Call(ctx, accountHandler.App, "Account.ListZones", true, req, func(ctx context.Context, req *pb.ListZonesReq) (*pb.ListZonesRep, error) {
-		out := new(pb.ListZonesRep)
-		err := accountHandler.ConnectionManager.Directory(ctx, clusterlink.Zones, req, out)
-		return out, err
+		return accountHandler.ConnectionManager.ListZones(ctx, req)
 	})
 }
 

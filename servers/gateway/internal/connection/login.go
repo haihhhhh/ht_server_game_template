@@ -10,7 +10,6 @@ import (
 	"github.com/haihhhhh/ht_server_frame/host"
 	"github.com/haihhhhh/ht_server_frame/observability"
 	"github.com/haihhhhh/ht_server_game_template/common/clusterlink"
-	pb "github.com/haihhhhh/ht_server_game_template/common/protocol/generated"
 )
 
 // ReserveConnection 为每个在线账号预留一次下线通知；同网关替换沿用原名额。
@@ -78,7 +77,7 @@ func (connectionManager *Manager) bindBackends(ctx context.Context, entry *conne
 	if err != nil {
 		return err
 	}
-	if err = connectionManager.directory(ctx, entry, clusterlink.Check, new(pb.CurrentReq), new(pb.ListRolesRep)); err != nil {
+	if err = connectionManager.checkAccountBinding(ctx, entry); err != nil {
 		return err
 	}
 	if err = closePreviousConnections(ctx, connectionManager.App.ServerID(), previousAccount, previousGame, connectionManager.closePrevious); err != nil {

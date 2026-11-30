@@ -10,17 +10,17 @@ import (
 	"github.com/haihhhhh/ht_server_game_template/common/clusterlink"
 	"github.com/haihhhhh/ht_server_game_template/common/errcode"
 	"github.com/haihhhhh/ht_server_game_template/servers/account/internal/account"
-	"github.com/haihhhhh/ht_server_game_template/servers/account/internal/directory"
+	"github.com/haihhhhh/ht_server_game_template/servers/account/internal/roles"
 	"github.com/topfreegames/pitaya/v2/component"
 )
 
-// AccountSessionRPC 处理在线账号绑定、目录查询和断线通知。
+// AccountSessionRPC 处理账号连接的绑定、选服与建角请求，以及网关发来的断线通知。
 type AccountSessionRPC struct {
 	component.Base
 	App                  *app.App
 	AccountManager       *account.AccountManager
 	AccountOwnerRegistry *placement.Registry
-	DirectoryService     *directory.Service
+	RoleService          *roles.Service
 }
 
 func (accountsHandler *AccountSessionRPC) Attach(ctx context.Context, q *wrappers.BytesValue) (*wrappers.BytesValue, error) {

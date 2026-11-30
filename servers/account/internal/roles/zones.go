@@ -1,4 +1,4 @@
-package directory
+package roles
 
 import (
 	"errors"
@@ -20,12 +20,12 @@ func ValidText(s string, max int) bool {
 
 func Validate(zones []Zone) error {
 	if len(zones) == 0 || len(zones) > 100 {
-		return errors.New("directory: expected 1 to 100 zones")
+		return errors.New("roles: expected 1 to 100 zones")
 	}
 	seen := make(map[string]bool, len(zones))
 	for _, z := range zones {
 		if !ValidText(z.ID, 64) || !ValidText(z.Name, 128) || seen[z.ID] {
-			return errors.New("directory: invalid or duplicate zone")
+			return errors.New("roles: invalid or duplicate zone")
 		}
 		seen[z.ID] = true
 	}

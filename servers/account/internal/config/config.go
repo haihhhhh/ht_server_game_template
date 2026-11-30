@@ -5,7 +5,7 @@ import (
 
 	base "github.com/haihhhhh/ht_server_game_template/infrastructure/config"
 	"github.com/haihhhhh/ht_server_game_template/servers/account/internal/account"
-	"github.com/haihhhhh/ht_server_game_template/servers/account/internal/directory"
+	"github.com/haihhhhh/ht_server_game_template/servers/account/internal/roles"
 )
 
 type Config struct {
@@ -15,7 +15,7 @@ type Config struct {
 	MaxAccounts    int                    `json:"max_accounts"`
 	QueueCapacity  int                    `json:"account_queue"`
 	SaveSeconds    int                    `json:"save_seconds"`
-	Zones          []directory.Zone       `json:"zones"`
+	Zones          []roles.Zone           `json:"zones"`
 }
 
 func Read(path string) (Config, error) {
@@ -25,7 +25,7 @@ func Read(path string) (Config, error) {
 		QueueCapacity: 64,
 		SaveSeconds:   10,
 	}
-	accountConfig.Zones = []directory.Zone{{
+	accountConfig.Zones = []roles.Zone{{
 		ID:   "default",
 		Name: "默认区",
 		Open: true,
@@ -34,7 +34,7 @@ func Read(path string) (Config, error) {
 		return accountConfig, err
 	}
 	accountConfig.Environment()
-	if err := directory.Validate(accountConfig.Zones); err != nil {
+	if err := roles.Validate(accountConfig.Zones); err != nil {
 		return accountConfig, err
 	}
 	if accountConfig.MaxAccounts < 1 ||

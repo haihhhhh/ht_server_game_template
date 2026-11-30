@@ -53,7 +53,7 @@ func (connectionManager *Manager) ForwardPlayer(ctx context.Context, route strin
 			if !ok {
 				return access.ErrForbidden
 			}
-			if err := connectionManager.directory(ctx, client, clusterlink.Admit, enter, new(pb.ListRolesRep)); err != nil {
+			if err := connectionManager.checkGameEntry(ctx, client, enter); err != nil {
 				return err
 			}
 			if _, err := connectionManager.attachGame(ctx, client, true); err != nil {

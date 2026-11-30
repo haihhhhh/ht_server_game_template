@@ -1,6 +1,6 @@
-// TODO(业务扩展)【选区选角分支】提供逻辑区与角色目录；这里查询的是目录数据，不代替 game 中的在线角色组件。
+// TODO(业务扩展)：在此增加选服页所需的角色档案查询，在线玩法数据由 game 加载。
 // 编号对照：docs/business-request-flow.md；TODO(业务扩展) 表示项目续写位置，不表示现有功能未完成。
-package directory
+package roles
 
 import (
 	"context"
@@ -11,13 +11,15 @@ import (
 	"gorm.io/gorm"
 )
 
+const MaxRolesPerZone = 100
+
 type Service struct {
 	DB    *database.Service
 	Zones []Zone
 }
 
-func (directoryService *Service) CheckZone(id string, entering bool) error {
-	for _, z := range directoryService.Zones {
+func (roleService *Service) CheckZone(id string, entering bool) error {
+	for _, z := range roleService.Zones {
 		if z.ID == id && (!entering || z.Open) {
 			return nil
 		}
@@ -25,27 +27,27 @@ func (directoryService *Service) CheckZone(id string, entering bool) error {
 	return access.ErrForbidden
 }
 
-// Roles 每次读数据库，不以在线缓存代替目录刷新。单区上限与角色创建一致。
-func (directoryService *Service) Roles(ctx context.Context, accountID int64, zone string, roleID int64) ([]model.Role, error) {
+// ListRolesInZone 按账号和区服查询角色档案。roleID 非零时只查指定角色。
+func (roleService *Service) ListRolesInZone(ctx context.Context, accountID int64, zone string, roleID int64) ([]model.Role, error) {
 	if accountID <= 0 || roleID < 0 {
 		return nil, access.ErrForbidden
 	}
-	if err := directoryService.CheckZone(zone, false); err != nil {
+	if err := roleService.CheckZone(zone, false); err != nil {
 		return nil, err
 	}
-	values, err := database.Query(ctx, directoryService.DB, database.AccountKey(accountID), 256, func(db *gorm.DB) ([]model.Role, error) {
+	values, err := database.Query(ctx, roleService.DB, database.AccountKey(accountID), 256, func(db *gorm.DB) ([]model.Role, error) {
 		var values []model.Role
 		query := db.Where("account_id = ? AND zone = ?", accountID, zone)
 		if roleID != 0 {
 			query = query.Where("id = ?", roleID)
 		}
-		err := query.Order("created_at,id").Limit(101).Find(&values).Error
+		err := query.Order("created_at,id").Limit(MaxRolesPerZone + 1).Find(&values).Error
 		return values, err
 	})
 	if err != nil {
 		return nil, err
 	}
-	if len(values) > 100 {
+	if len(values) > MaxRolesPerZone {
 		return nil, access.ErrForbidden
 	}
 	return values, nil

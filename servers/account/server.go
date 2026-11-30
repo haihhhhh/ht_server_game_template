@@ -9,7 +9,7 @@ import (
 	"github.com/haihhhhh/ht_server_game_template/infrastructure/runtime"
 	"github.com/haihhhhh/ht_server_game_template/servers/account/internal/account"
 	"github.com/haihhhhh/ht_server_game_template/servers/account/internal/config"
-	"github.com/haihhhhh/ht_server_game_template/servers/account/internal/directory"
+	"github.com/haihhhhh/ht_server_game_template/servers/account/internal/roles"
 )
 
 func Run() error {
@@ -35,7 +35,7 @@ func Run() error {
 		if buildErr != nil {
 			return nil, buildErr
 		}
-		// AccountManager 托管在线账号；验证凭据和查询目录使用同一个数据库服务。
+		// AccountManager 管理在线账号。验证登录身份和查询角色档案共用数据库服务。
 		accountManager := &account.AccountManager{
 			DB:                   resources.DB,
 			AccountOwnerRegistry: accountOwnerRegistry,
@@ -62,10 +62,10 @@ func Run() error {
 			DB:            resources.DB,
 			LoginChannels: loginChannels,
 		}
-		directoryService := &directory.Service{
+		roleService := &roles.Service{
 			DB:    resources.DB,
 			Zones: accountConfig.Zones,
 		}
-		return accountApp, registerRoutes(accountApp, accountManager, accountService, directoryService, accountOwnerRegistry)
+		return accountApp, registerRoutes(accountApp, accountManager, accountService, roleService, accountOwnerRegistry)
 	})
 }

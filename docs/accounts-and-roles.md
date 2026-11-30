@@ -39,7 +39,7 @@
 | `Roles.Create` | account 校验区服，game 执行创建 | 创建档案和初始组件记录，不分配在线玩家归属。调用超时后刷新角色列表确认结果。 |
 | `Player.Enter` | account 做准入检查，gateway 关联 game，game 选择或创建角色 | 首次进入成功返回完整状态。已有在线角色时须先离开才能更换角色或逻辑区。 |
 
-客户端传逻辑区 ID，例如 `default`。关闭的逻辑区可以查看，不能创建或进入。配置见 [account.json](../configs/account.json)。指定 `role_id` 时，角色缺失、归属不符或角色被禁用均向客户端返回 `GAME-ROLE-FORBIDDEN`。传 0 时，没有角色就创建首个，恰有一个可用角色就进入，存在多个角色则返回 `GAME-CHOOSE-ROLE` 要求选择；仅有的角色被禁用也会拒绝进入。[目录与准入](../servers/account/internal/handler/directory.go) · [角色选择](../servers/game/internal/role/repository.go)
+客户端传逻辑区 ID，例如 `default`。关闭的逻辑区可以查看，不能创建或进入。配置见 [account.json](../configs/account.json)。指定 `role_id` 时，角色缺失、归属不符或角色被禁用均向客户端返回 `GAME-ROLE-FORBIDDEN`。传 0 时，没有角色就创建首个，恰有一个可用角色就进入，存在多个角色则返回 `GAME-CHOOSE-ROLE` 要求选择；仅有的角色被禁用也会拒绝进入。[目录与准入](../servers/account/internal/handler/session_command.go) · [角色选择](../servers/game/internal/role/repository.go)
 
 创建事务先锁账号行、确认账号正常，再按区检查数量。每区默认一个角色，`roles_per_zone` 可取 1–100，已禁用角色也计数。显示名允许空，非空最多 64 字节。不同创建请求没有业务去重编号；开放多角色时，每个成功的显式创建请求都可能产生新档案。
 
