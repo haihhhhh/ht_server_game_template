@@ -4,15 +4,18 @@ import (
 	"errors"
 
 	base "github.com/haihhhhh/ht_server_game_template/infrastructure/config"
+	"github.com/haihhhhh/ht_server_game_template/servers/account/internal/account"
 	"github.com/haihhhhh/ht_server_game_template/servers/account/internal/directory"
 )
 
 type Config struct {
 	base.Base
-	MaxAccounts   int              `json:"max_accounts"`
-	QueueCapacity int              `json:"account_queue"`
-	SaveSeconds   int              `json:"save_seconds"`
-	Zones         []directory.Zone `json:"zones"`
+	Channels       []account.LoginChannel `json:"channels"`
+	AllowTestLogin bool                   `json:"allow_test_login"`
+	MaxAccounts    int                    `json:"max_accounts"`
+	QueueCapacity  int                    `json:"account_queue"`
+	SaveSeconds    int                    `json:"save_seconds"`
+	Zones          []directory.Zone       `json:"zones"`
 }
 
 func Read(path string) (Config, error) {

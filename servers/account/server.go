@@ -17,8 +17,9 @@ func Run() error {
 	if err != nil {
 		return err
 	}
-	// TODO(业务扩展)：接入正式账号渠道时，在这里提供凭据验证函数，参照 DevelopmentVerifier 的签名。
-	verifyCredential, err := account.DevelopmentVerifier(accountConfig.DevTicket)
+	// TODO(业务扩展)：在此按配置中的 verifier 名称登记项目实现的渠道验证函数。
+	channelVerifiers := map[string]account.ChannelVerifier{}
+	loginChannels, err := account.NewLoginChannels(accountConfig.Channels, accountConfig.AllowTestLogin, channelVerifiers)
 	if err != nil {
 		return err
 	}
@@ -57,9 +58,9 @@ func Run() error {
 			return nil, buildErr
 		}
 		accountService := &account.Service{
-			IDGenerator: idGenerator,
-			DB:          resources.DB,
-			Verify:      verifyCredential,
+			IDGenerator:   idGenerator,
+			DB:            resources.DB,
+			LoginChannels: loginChannels,
 		}
 		directoryService := &directory.Service{
 			DB:    resources.DB,

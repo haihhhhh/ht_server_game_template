@@ -6,6 +6,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"math"
 	"os"
 	"time"
 
@@ -25,11 +26,24 @@ func main() {
 }
 func run() error {
 	address := flag.String("url", "ws://127.0.0.1:3250/", "网关地址")
+	channelID := flag.Uint64("channel-id", 0, "登录渠道 ID，必填")
+	username := flag.String("username", "", "内网用户名或平台用户标识，平台凭据从 HT_LOGIN_CREDENTIAL 读取")
 	zone := flag.String("zone", "default", "逻辑区服")
 	directoryOnly := flag.Bool("directory-only", false, "只登录和查看目录，不进入角色")
 	boss := flag.Bool("boss", false, "调用公共 Boss 示例，需要 world 服务")
 	useExp := flag.Int64("use-exp-item", 0, "使用经验道具数量，零表示不调用")
 	flag.Parse()
+	if *channelID == 0 || *channelID > math.MaxUint32 {
+		return errors.New("请用 -channel-id 指定 1 到 4294967295 之间的渠道 ID")
+	}
+	loginRequest := &pb.LoginReq{
+		ChannelId:  uint32(*channelID),
+		Username:   *username,
+		Credential: os.Getenv("HT_LOGIN_CREDENTIAL"),
+	}
+	if loginRequest.Username == "" && loginRequest.Credential == "" {
+		return errors.New("请用 -username 指定内网用户名，或通过 HT_LOGIN_CREDENTIAL 提供登录凭据")
+	}
 	catalog, err := pb.NewProtocolCatalog()
 	if err != nil {
 		return err
@@ -135,7 +149,7 @@ func run() error {
 		}
 	}
 	login := new(pb.LoginRep)
-	if err = call(&pb.LoginReq{Credential: os.Getenv("HT_DEV_TICKET")}, login); err != nil {
+	if err = call(loginRequest, login); err != nil {
 		return err
 	}
 	fmt.Println("登录完成")

@@ -40,7 +40,7 @@ account、game 和 world 各读自己 JSON 里的 `mysql_dsn`，值包含数据�
 | `HT_NATS`、`HT_ETCD` | 覆盖 JSON 中的 `nats`、`etcd`。地址格式、认证和网络隔离见 [NATS 配置](nats.md)。 |
 | `HT_NATS_USER`、`HT_NATS_PASSWORD` | 各个服务进程都需要的 NATS 凭据。 |
 | `HT_MYSQL_DSN` | 当前服务的 `mysql_dsn` 缺失或为空时，从进程环境读取带库名的连接串。 |
-| `HT_DEV_TICKET` | account 和示例客户端使用相同的开发票据。 |
+| `HT_LOGIN_CREDENTIAL` | 示例客户端发送的平台凭据或授权码。用 `-channel-id` 指定渠道。内网手输用户名时将环境变量留空，并在 account 配置中启用 `allow_test_login`。[渠道配置](accounts-and-roles.md) |
 | `HT_INSTANCE`、`HT_LOG_LEVEL` | 分别覆盖实例日志标识和进程日志等级，对业务与 Pitaya 日志一起生效。`instance` 留空时生成本次进程的标识。实例日志标识与 Pitaya 发给本次运行的 `server_id` 各有用途。 |
 | `HT_DIAGNOSTICS_ADDR`、`HT_DIAGNOSTICS_TOKEN`、`HT_PPROF`、`HT_TRACE` | 控制回环诊断端口、访问凭据、性能采样和链路追踪，见[日志与诊断](observability.md)。 |
 

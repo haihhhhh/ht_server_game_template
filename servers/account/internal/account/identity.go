@@ -1,7 +1,6 @@
 package account
 
 import (
-	"context"
 	"errors"
 	"strings"
 	"unicode"
@@ -12,9 +11,8 @@ var ErrBanned = errors.New("account: login forbidden")
 var ErrInvalidIdentity = errors.New("account: invalid identity")
 var ErrRegistrationDenied = errors.New("account: registration denied")
 
-// Identity 只能由可信渠道验证器生成，不能从客户端请求直接反序列化。
+// Identity 对应账号表的唯一键：渠道使用服务端配置的存储名，用户标识在该渠道内唯一。
 type Identity struct{ Channel, Subject string }
-type Verifier func(context.Context, string) (Identity, error)
 
 func valid(id Identity) bool {
 	return validPart(id.Channel, 32) && validPart(id.Subject, 191)

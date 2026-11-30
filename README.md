@@ -6,7 +6,7 @@ Go 游戏服务端项目模板。连接由 `gateway` 管理，`account` 验证�
 
 1. 将模板、`ht_server_frame`、`ht_server_game_protocol` 和 `ht_server_game_tables` 放在同一父目录。模板的 `go.mod` 直接引用平级框架。使用配套的 `game.proto`，其中账号 ID 和角色 ID 为 `int64`，客户端也用同一份协议生成代码。
 2. 生成协议和配置表，构建五个入口。准备 NATS、etcd、MySQL，在独立终端启动账号服、游戏服和网关。运行世界 Boss 示例时再启动 `world`。[从源码启动](docs/getting-started.md)
-3. 使用随模板提供的客户端查看区服与角色、进入游戏、使用经验道具或挑战 Boss。示例开发票据对应一个固定账号。[示例客户端](docs/sample-client.md)
+3. 使用随模板提供的客户端查看区服与角色、进入游戏、使用经验道具或挑战 Boss。本机示例可用 `-channel-id 1 -username alice` 登录，换一个名字即可使用另一个测试账号。[示例客户端](docs/sample-client.md)
 
 ## 开发入口
 

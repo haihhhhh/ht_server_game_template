@@ -27,7 +27,6 @@ type Base struct {
 	// 以下字段由进程环境提供，NATS 密码也可从指定的文件读取。
 	NATSUser           string `json:"-"`
 	NATSPassword       string `json:"-"`
-	DevTicket          string `json:"-"`
 	DiagnosticsAddress string `json:"-"`
 	DiagnosticsToken   string `json:"-"`
 	Pprof              bool   `json:"-"`
@@ -84,7 +83,6 @@ func (c *Base) Environment() {
 		"HT_NATS_PASSWORD":     &c.NATSPassword,
 		"HT_ETCD":              &c.Etcd,
 		"HT_INSTANCE":          &c.Instance,
-		"HT_DEV_TICKET":        &c.DevTicket,
 		"HT_DIAGNOSTICS_ADDR":  &c.DiagnosticsAddress,
 		"HT_DIAGNOSTICS_TOKEN": &c.DiagnosticsToken,
 		"HT_LOG_LEVEL":         &c.Log.Level,

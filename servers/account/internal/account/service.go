@@ -14,9 +14,9 @@ import (
 )
 
 type Service struct {
-	IDGenerator *idgen.Generator
-	DB          *database.Service
-	Verify      Verifier
+	IDGenerator   *idgen.Generator
+	DB            *database.Service
+	LoginChannels *LoginChannels
 	// BeforeCreate 在 DB 队列中执行准入检查；可并发重复调用，不得发奖或再次等待 DB 队列。
 	BeforeCreate func(context.Context, Identity) error
 }
@@ -58,11 +58,14 @@ func (accountService *Service) Create(ctx context.Context, id Identity) (*model.
 	})
 }
 
-func (accountService *Service) Login(ctx context.Context, credential string) (int64, error) {
-	if accountService.Verify == nil {
-		return 0, errors.New("account: verifier not configured")
+func (accountService *Service) Login(ctx context.Context, channelID uint32, username, credential string) (int64, error) {
+	if err := ctx.Err(); err != nil {
+		return 0, err
 	}
-	id, err := accountService.Verify(ctx, credential)
+	if accountService.LoginChannels == nil {
+		return 0, errors.New("account: 登录渠道未配置")
+	}
+	id, err := accountService.LoginChannels.Verify(ctx, channelID, username, credential)
 	if err != nil {
 		return 0, err
 	}
