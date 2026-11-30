@@ -21,7 +21,7 @@ func (accountsHandler *AccountSessionRPC) checkAccountBinding(ctx context.Contex
 	return err
 }
 
-// HandleSessionCommand 接收绑定到本节点的账号请求。查询在账号循环外执行，返回前再核对连接。
+// HandleSessionCommand 接收绑定到本节点的账号请求。查询和建角在账号循环外执行，返回前再核对连接。
 func (accountsHandler *AccountSessionRPC) HandleSessionCommand(ctx context.Context, requestPacket *wrappers.BytesValue) (*wrappers.BytesValue, error) {
 	return app.CallRemote(ctx, accountsHandler.App, "Accounts.HandleSessionCommand", false, requestPacket, func(ctx context.Context, requestPacket *wrappers.BytesValue) (*wrappers.BytesValue, error) {
 		_, binding, err := accountsHandler.decode(ctx, requestPacket)
@@ -56,6 +56,23 @@ func (accountsHandler *AccountSessionRPC) HandleSessionCommand(ctx context.Conte
 			if err != nil {
 				return nil, err
 			}
+		case clusterlink.CreateRole:
+			req := request.(*pb.CreateRoleReq)
+			role, createErr := accountsHandler.RoleService.CreateRole(ctx, accountID, req.Zone, req.Name)
+			if createErr != nil {
+				return nil, createErr
+			}
+			result = &pb.CreateRoleRep{Role: roleInfo(role)}
+		case clusterlink.GetOrCreateRoleForEntry:
+			req := request.(*pb.EnterReq)
+			if req.RoleId != 0 {
+				return nil, access.ErrForbidden
+			}
+			role, resolveErr := accountsHandler.RoleService.GetOrCreateRoleForEntry(ctx, accountID, req.Zone)
+			if resolveErr != nil {
+				return nil, resolveErr
+			}
+			result = &pb.CreateRoleRep{Role: roleInfo(role)}
 		case clusterlink.ListRolesInZone, clusterlink.CheckGameEntry:
 			req := request.(*pb.EnterReq)
 			if err = accountsHandler.RoleService.CheckZone(req.Zone, command.Action == clusterlink.CheckGameEntry); err != nil {

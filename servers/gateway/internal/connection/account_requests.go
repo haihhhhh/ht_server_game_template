@@ -2,8 +2,6 @@ package connection
 
 import (
 	"context"
-	"errors"
-	"hash/fnv"
 
 	"github.com/golang/protobuf/proto"
 	"github.com/golang/protobuf/ptypes/wrappers"
@@ -20,33 +18,12 @@ func (connectionManager *Manager) ListZonesWithRoles(ctx context.Context, req *p
 	return reply, err
 }
 
-// CreateRole 只调用创建事务，不登记玩家归属，也不加载在线 Player。
-func (connectionManager *Manager) CreateRole(ctx context.Context, req *pb.CreateRoleReq, out *pb.CreateRoleRep) error {
-	return connectionManager.withReadyConnection(ctx, func(client *connection) error {
-		if err := connectionManager.checkGameEntry(ctx, client, &pb.EnterReq{Zone: req.Zone}); err != nil {
-			return err
-		}
-		accountUID := client.binding.Identity.UserID
-		assigned, found, err := connectionManager.GameOwnerRegistry.Lookup(ctx, accountUID)
-		if err != nil {
-			return err
-		}
-		target := assigned.ServerID
-		if !found {
-			ids, discoveryErr := connectionManager.App.ServerIDs("game")
-			if discoveryErr != nil {
-				return discoveryErr
-			}
-			if len(ids) == 0 {
-				return errors.New("no game server")
-			}
-			hash := fnv.New64a()
-			_, _ = hash.Write([]byte(accountUID))
-			target = ids[hash.Sum64()%uint64(len(ids))]
-		}
-		// 超时直接交给调用方，不重试创建；下一次普通角色列表会读取已提交的数据。
-		return connectionManager.App.RPCTo(ctx, target, "game.Creation.Create", out, req)
+func (connectionManager *Manager) CreateRole(ctx context.Context, req *pb.CreateRoleReq) (*pb.CreateRoleRep, error) {
+	reply := new(pb.CreateRoleRep)
+	err := connectionManager.withReadyConnection(ctx, func(client *connection) error {
+		return connectionManager.callBoundAccount(ctx, client, clusterlink.CreateRole, req, reply)
 	})
+	return reply, err
 }
 
 func (connectionManager *Manager) checkAccountBinding(ctx context.Context, client *connection) error {

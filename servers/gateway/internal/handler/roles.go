@@ -9,7 +9,7 @@ import (
 	"github.com/topfreegames/pitaya/v2/component"
 )
 
-// Roles 接收客户端的显式建角请求。
+// Roles 接收客户端的显式建角请求，由 account 创建角色档案。
 type Roles struct {
 	component.Base
 	App               *app.App
@@ -17,9 +17,5 @@ type Roles struct {
 }
 
 func (rolesHandler *Roles) Create(ctx context.Context, req *pb.CreateRoleReq) (*pb.CreateRoleRep, error) {
-	return app.Call(ctx, rolesHandler.App, "Roles.Create", true, req, func(ctx context.Context, req *pb.CreateRoleReq) (*pb.CreateRoleRep, error) {
-		out := new(pb.CreateRoleRep)
-		err := rolesHandler.ConnectionManager.CreateRole(ctx, req, out)
-		return out, err
-	})
+	return app.Call(ctx, rolesHandler.App, "Roles.Create", true, req, rolesHandler.ConnectionManager.CreateRole)
 }

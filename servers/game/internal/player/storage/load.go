@@ -13,8 +13,10 @@ import (
 )
 
 // loadPlayerData 在一个 DB 队列任务中顺序查询，不把多行背包与其他表做大 JOIN。
-func loadPlayerData(db *gorm.DB, roleID int64) (*modules.LoadData, error) {
+func loadPlayerData(db *gorm.DB, role model.Role) (*modules.LoadData, error) {
+	roleID := role.ID
 	data := &modules.LoadData{
+		Role:        role,
 		Profile:     model.PlayerProfile{RoleID: roleID},
 		OnlineStats: model.PlayerOnlineStats{RoleID: roleID},
 		Challenge:   model.PlayerChallenge{RoleID: roleID},
@@ -44,8 +46,21 @@ func loadPlayerData(db *gorm.DB, roleID int64) (*modules.LoadData, error) {
 	return data, nil
 }
 
-func Load(ctx context.Context, dbService *database.Service, accountID, roleID int64) (*modules.LoadData, error) {
+// Load 在同一个账号 DB 任务里核对角色、准备首次进入的数据，再加载玩家组件。
+func Load(ctx context.Context, dbService *database.Service, accountID int64, zone string, roleID int64) (*modules.LoadData, error) {
 	return database.Query(ctx, dbService, database.AccountKey(accountID), 256, func(db *gorm.DB) (*modules.LoadData, error) {
-		return loadPlayerData(db, roleID)
+		role, err := roleForEnter(db, accountID, zone, roleID)
+		if err != nil {
+			return nil, err
+		}
+		return loadPlayerData(db, role)
 	})
+}
+
+// CheckRoleForResume 只查当前角色档案和账号状态，已在内存的玩法数据继续使用。
+func CheckRoleForResume(ctx context.Context, dbService *database.Service, accountID int64, zone string, roleID int64) error {
+	_, err := database.Query(ctx, dbService, database.AccountKey(accountID), 256, func(db *gorm.DB) (model.Role, error) {
+		return findEntryRole(db, accountID, zone, roleID, false)
+	})
+	return err
 }

@@ -6,7 +6,6 @@
   "mysql_dsn": "",
   "prefix": "ht_game_dev",
   "tables": "tables/exported",
-  "roles_per_zone": 1,
   "max_players": 128,
   "player_queue": 64,
   "tick_ms": 1000,

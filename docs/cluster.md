@@ -29,21 +29,38 @@ sequenceDiagram
     G->>A: 按账号一次查询角色，按配置的区服汇总
     A-->>G: 按区服分好的目录
     G-->>C: ListZonesRep
-    C->>G: 请求 Enter
-    G->>A: 校验区服和角色准入
+    opt 单独点击创建角色
+        C->>G: Roles.Create
+        G->>A: 核对绑定并创建角色档案
+        A-->>G: 新档案的 RoleInfo
+        G-->>C: CreateRoleRep
+    end
+    C->>G: Enter，带区服和可选的角色 ID
+    alt 未指定角色，当前连接也未关联 game
+        G->>A: 按区选角，空区创建首个档案
+        A-->>G: 要进入的角色 ID
+    else 已指定角色或当前连接已关联 game
+        G->>A: 校验区服准入，带角色 ID 时校验归属及状态
+    end
     G->>E: 按账号 ID 查 game-owners
     Note over G: 无归属时，从已发现的 game 节点中选候选
     G->>P: 确认当前连接与玩家归属
     P->>E: 首次关联先预留容量，再登记归属
     P-->>G: 确认绑定
-    G->>P: Enter，加载所选角色
+    G->>P: Enter，按需初始化并加载角色
+    opt 未指定角色且 game 确认当前没有在线角色
+        P-->>G: 需要选角
+        G->>A: 按区选角，空区创建首个档案
+        A-->>G: 要进入的角色 ID
+        G->>P: 携带角色 ID 进入
+    end
     P-->>G: 加载完成，返回当前角色状态
     G-->>C: EnterRep
 ```
 
 ## 选角与归属
 
-选服页可用一次 `Account.ListZones` 请求取得各区和自己的角色。显式创建角色由 gateway 先向 account 检查准入，再定向调用 `game.Creation.Create` 的创建事务。仅创建不会建立在线 Player 或登记玩家归属。若 RPC 超时，刷新角色列表确认实际结果，事务可能已经提交。
+选服页可用一次 `Account.ListZones` 请求取得各区和自己的角色。点“创建”时，gateway 定向调用负责本账号的 account，事务提交角色档案后即返回，整个过程无需选择 game。超时可刷新角色列表确认。点空区直接进入时，同样由 account 建档，再交给 game 初始化。game 首次进入失败时可再次进入这个已有角色，详见[角色与进入游戏](accounts-and-roles.md)。
 
 首次分配时，由调用方选候选节点，接收方有容量才尝试登记。若另一节点已先登记，且候选明确回复自己没有执行绑定，网关最多再定向调用该负责人一次。已有归属继续指向原节点；新增 game 只参与今后的首次分配。节点暂时不可达时不会自动改派。
 

@@ -13,6 +13,91 @@ import (
 	pb "github.com/haihhhhh/ht_server_game_template/common/protocol/generated"
 )
 
+// ForwardPlayer 是 Player 协议的网关入口。进入角色时先核对准入，再将请求发给负责该玩家的 game。
+func (connectionManager *Manager) ForwardPlayer(ctx context.Context, route string, req, reply proto.Message) error {
+	action := clusterlink.PlayerAction(route)
+	if !action.IsGame() || action == clusterlink.Attach || action == clusterlink.Disconnect {
+		return access.ErrForbidden
+	}
+	return connectionManager.withReadyConnection(ctx, func(client *connection) error {
+		if action == clusterlink.Enter {
+			enter, validRequest := req.(*pb.EnterReq)
+			entered, validReply := reply.(*pb.EnterRep)
+			if !validRequest || !validReply {
+				return access.ErrForbidden
+			}
+			return connectionManager.enterRole(ctx, client, enter, entered)
+		}
+		if action == clusterlink.Leave {
+			client.enteredRole = false
+		}
+		game := &client.slot.game
+		if game.confirmed.binding != client.binding {
+			return errors.New("player: enter a role first")
+		}
+		out, err := connectionManager.send(ctx, client, action, req)
+		if err != nil {
+			return err
+		}
+		if action == clusterlink.Leave {
+			game.confirmed = backendTarget{}
+		}
+		return out.DecodeInto(reply)
+	})
+}
+
+func (connectionManager *Manager) enterRole(ctx context.Context, client *connection, req *pb.EnterReq, reply *pb.EnterRep) error {
+	client.enteredRole = false
+	var err error
+	if req.RoleId == 0 && client.slot.game.confirmed.binding != client.binding {
+		// 首次进入：account 检查准入并选角或建档，随后才分配 game。
+		req, err = connectionManager.getOrCreateRoleForEntry(ctx, client, req)
+	} else {
+		err = connectionManager.checkGameEntry(ctx, client, req)
+	}
+	if err != nil {
+		return err
+	}
+	if _, err = connectionManager.attachGame(ctx, client, true); err != nil {
+		return err
+	}
+	out, err := connectionManager.send(ctx, client, clusterlink.Enter, req)
+	if err != nil {
+		return err
+	}
+	if out.NeedsRoleSelection && req.RoleId == 0 {
+		// 顶号时先恢复 game 中的角色。仅当 game 明确答复未加载角色时，才允许 account 建档。
+		req, err = connectionManager.getOrCreateRoleForEntry(ctx, client, req)
+		if err != nil {
+			return err
+		}
+		out, err = connectionManager.send(ctx, client, clusterlink.Enter, req)
+		if err != nil {
+			return err
+		}
+	}
+	if err = out.DecodeInto(reply); err != nil {
+		return err
+	}
+	if reply.GetState().GetRoleId() <= 0 {
+		return errors.New("进入角色未返回有效角色")
+	}
+	client.enteredRole = true
+	return nil
+}
+
+// getOrCreateRoleForEntry 用在未指定角色且没有在线角色可恢复时。客户端仍然只发一次 Enter。
+func (connectionManager *Manager) getOrCreateRoleForEntry(ctx context.Context, client *connection, req *pb.EnterReq) (*pb.EnterReq, error) {
+	resolved := new(pb.CreateRoleRep)
+	if err := connectionManager.callBoundAccount(ctx, client, clusterlink.GetOrCreateRoleForEntry, req, resolved); err != nil {
+		return nil, err
+	}
+	if resolved.Role.GetId() <= 0 || resolved.Role.GetZone() != req.Zone {
+		return nil, access.ErrForbidden
+	}
+	return &pb.EnterReq{Zone: req.Zone, RoleId: resolved.Role.Id}, nil
+}
+
 func (connectionManager *Manager) send(ctx context.Context, client *connection, action clusterlink.Action, request proto.Message) (clusterlink.Reply, error) {
 	var out clusterlink.Reply
 	target := client.slot.game.confirmed
@@ -37,46 +122,4 @@ func (connectionManager *Manager) send(ctx context.Context, client *connection, 
 	}
 	err = clusterlink.Decode(raw, &out)
 	return out, err
-}
-func (connectionManager *Manager) ForwardPlayer(ctx context.Context, route string, req, reply proto.Message) error {
-	action := clusterlink.PlayerAction(route)
-	if !action.IsGame() || action == clusterlink.Attach || action == clusterlink.Disconnect {
-		return access.ErrForbidden
-	}
-	return connectionManager.withReadyConnection(ctx, func(client *connection) error {
-		if action == clusterlink.Enter || action == clusterlink.Leave {
-			// 切换角色或退出后，原先的 Enter 回包不能继续证明角色已就绪。
-			client.enteredRole = false
-		}
-		if action == clusterlink.Enter {
-			enter, ok := req.(*pb.EnterReq)
-			if !ok {
-				return access.ErrForbidden
-			}
-			if err := connectionManager.checkGameEntry(ctx, client, enter); err != nil {
-				return err
-			}
-			if _, err := connectionManager.attachGame(ctx, client, true); err != nil {
-				return err
-			}
-		}
-		game := &client.slot.game
-		if game.confirmed.binding != client.binding {
-			return errors.New("player: enter a role first")
-		}
-		out, err := connectionManager.send(ctx, client, action, req)
-		if err != nil {
-			return err
-		}
-		if action == clusterlink.Leave {
-			game.confirmed = backendTarget{}
-		}
-		if err = out.DecodeInto(reply); err != nil {
-			return err
-		}
-		if entered, ok := reply.(*pb.EnterRep); action == clusterlink.Enter && ok {
-			client.enteredRole = entered.GetState().GetRoleId() > 0
-		}
-		return nil
-	})
 }

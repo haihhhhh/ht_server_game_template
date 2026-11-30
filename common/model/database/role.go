@@ -10,4 +10,6 @@ type Role struct {
 	Name      string    `gorm:"size:64;not null"`
 	Status    string    `gorm:"size:16;not null"`
 	CreatedAt time.Time `gorm:"precision:3;not null"`
+	// 新档案由 account 标记；game 首次进入时在发放初始数据的同一事务里清除。旧角色默认为已完成。
+	NeedsGameInit bool `gorm:"not null;default:false"`
 }

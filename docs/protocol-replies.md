@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | Account.Login | LoginReq | LoginRep，内部账号编号 |
 | Account.ListZones | ListZonesReq（空请求） | ListZonesRep，每个逻辑区都附带当前账号在该区的角色列表，无角色时列表为空。 |
-| Roles.Create | CreateRoleReq | CreateRoleRep，本次创建的角色 |
+| Roles.Create | CreateRoleReq | CreateRoleRep，已提交的角色档案；首次进入后才初始化玩法数据 |
 | Player.Enter | EnterReq | EnterRep，角色的完整客户端状态 |
 | Player.Current | CurrentReq | CurrentRep，显式请求的完整客户端状态 |
 | Player.SetPreferences | SetPreferencesReq | SetPreferencesRep，修改后的设置 |

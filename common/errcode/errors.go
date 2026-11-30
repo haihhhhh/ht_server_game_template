@@ -25,6 +25,16 @@ func RoleForbidden() error {
 	return perror.NewError(errors.New(code), code)
 }
 
+func RoleLimit() error {
+	const code = "GAME-ROLE-LIMIT"
+	return perror.NewError(errors.New(code), code)
+}
+
+func ChooseRole() error {
+	const code = "GAME-CHOOSE-ROLE"
+	return perror.NewError(errors.New(code), code)
+}
+
 // Public 只公开项目确认的业务错误，数据库错误继续交给框架脱敏。
 func Public(err error) error {
 	code := ""

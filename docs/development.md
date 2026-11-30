@@ -7,8 +7,8 @@
 | 进程 | 启动时装配 | 业务入口 |
 | --- | --- | --- |
 | [gateway](../servers/gateway/server.go) | 连接管理器、account 与 game 的归属查询 | [网关路由](../servers/gateway/routes.go)登记登录、角色目录、生成的 Player 转发和内部连接 RPC。 |
-| [account](../servers/account/server.go) | 发号器、数据库、账号归属、在线账号与逻辑区目录 | 验证凭据、查询或创建账号、绑定账号连接、提供目录。 |
-| [game](../servers/game/server.go) | 发号器、数据库、配置表、game 和 Boss 归属、玩家管理器 | [game 路由](../servers/game/routes.go)登记角色创建、会话与玩家请求。具体玩法放在玩家模块。 |
+| [account](../servers/account/server.go) | 发号器、数据库、账号归属、在线账号与逻辑区目录 | 验证凭据、绑定账号连接、查询角色目录、创建角色档案。修改每区角色上限或建档规则时看这里。 |
+| [game](../servers/game/server.go) | 发号器、数据库、配置表、game 和 Boss 归属、玩家管理器 | [game 路由](../servers/game/routes.go)登记会话与玩家请求。首次进入写初始数据，之后由玩家组件处理玩法。 |
 | [world](../servers/world/server.go) | 数据库、公共归属和 Boss 状态 | 内部 `Boss.Claim` 认领范围，`Boss.Attack` 修改血量。 |
 
 ```mermaid
@@ -53,7 +53,7 @@ NATS 把内部 RPC 发往节点，etcd 提供节点发现和归属记录，业�
 | --- | --- |
 | 增加数据库模型 | 在 `common/model/database` 定义 GORM 模型并加入 `Models()`。新增账号、角色等独立实体用装配的 `IDGenerator.Next()` 分配 `int64` 主键；关联行可以使用已有 ID 或复合键。[数据库服务](database.md) |
 | 加载和保存玩家数据 | 将查询结果加到 `modules.LoadData`，在 `player/storage/load.go` 同一 DB 任务中读取。组件恢复时接收数据，在 `Snapshot` 中提供独立副本和写入方法；需要客户端完整同步的字段由 `FillClientState` 填充。[玩家模块](player-modules.md) |
-| 新角色有必需的初始记录 | 在 [RoleInitializer](../servers/game/internal/player/storage/initialize.go) 中使用已有事务写入；返回错误会回滚建角及其初始记录。 |
+| 新角色首次进入要有初始道具或其他数据 | 在 [game 首次进入的初始化](../servers/game/internal/player/storage/initialize.go)中使用传入的事务写入。返回错误会回滚初始数据，保留 account 已创建的档案供下次进入。 |
 | 玩法读取策划配置 | 用 Luban 生成原表，在 `common/gamedata` 增加查询和校验。玩家组件读取当前请求共用的只读配置。[数据类型与热更新](data-models.md) |
 | 需要多个玩家共同修改一份数据 | 参考 [世界 Boss](public-service.md)，按范围定位负责人，通过定向 RPC 修改公共状态。不要同步回调正在等待结果的玩家。 |
 

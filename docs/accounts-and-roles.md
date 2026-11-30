@@ -35,11 +35,15 @@
 | 客户端操作 | 谁处理 | 结果 |
 | --- | --- | --- |
 | `Account.ListZones` | account | 返回配置中各区的编号、名称、开放状态和当前账号的角色摘要。没有角色的区也会返回，角色列表为空。 |
-| `Roles.Create` | account 校验区服，game 执行创建 | 创建档案和初始组件记录，不分配在线玩家归属。调用超时后刷新角色列表确认结果。 |
-| `Player.Enter` | account 做准入检查，gateway 关联 game，game 选择或创建角色 | 首次进入成功返回完整状态。已有在线角色时须先离开才能更换角色或逻辑区。 |
+| `Roles.Create` | account | 在开放区创建角色档案，成功就能在列表里看到。此时不占用 game 节点，也不发初始道具。调用超时后刷新列表确认结果。 |
+| `Player.Enter` | gateway 协调 account 和 game | 确认区服和角色，game 首次进入时写入必需的玩法数据，随后加载玩家并返回完整状态。 |
 
-客户端传逻辑区 ID，例如 `default`。关闭的逻辑区可以查看，不能创建或进入。配置见 [account.json](../configs/account.json)。指定 `role_id` 时，角色缺失、归属不符或角色被禁用均向客户端返回 `GAME-ROLE-FORBIDDEN`。传 0 时，没有角色就创建首个，恰有一个可用角色就进入，存在多个角色则返回 `GAME-CHOOSE-ROLE` 要求选择；仅有的角色被禁用也会拒绝进入。[目录与准入](../servers/account/internal/handler/session_command.go) · [角色选择](../servers/game/internal/role/repository.go)
+例如一区已有「青禾」、二区没有角色。客户端发送空的 `ListZonesReq{}`，一区的角色列表里有「青禾」，二区的角色列表为空。刷新列表不会建角。点击二区可以直接发 `Enter`，传区服并把 `role_id` 留为 0。账号在该区没有角色时，account 创建首个；只有一个正常角色时选中它。已有多个时返回 `GAME-CHOOSE-ROLE` 让客户端选择；仅有一个且已禁用时拒绝进入。跨网关重登后，同区已有在线角色时优先恢复当前角色，即使区内还有其他角色。切换角色或区服前需要先离开当前角色。
 
-创建事务先锁账号行、确认账号正常，再按区检查数量。每区默认一个角色，`roles_per_zone` 可取 1–100，已禁用角色也计数。显示名允许空，非空最多 64 字节。不同创建请求没有业务去重编号；开放多角色时，每个成功的显式创建请求都可能产生新档案。
+有显式建角界面的项目可以先发 `Roles.Create`，再把返回的角色 ID 传给 `Enter`。指定角色缺失、归属不符或被禁用时返回 `GAME-ROLE-FORBIDDEN`。关闭的区仍可查看，禁止在该区创建或进入。[账号指令与角色准入](../servers/account/internal/handler/session_command.go) · [区服配置](../configs/account.json)
 
-新角色的资料、三次挑战机会、五个初始经验道具在同一事务中创建，其中任何一项失败都会回滚。增加新手初始数据时，在初始化回调中使用传入的事务。不在加载已有角色时发放新手奖励。[角色初始化](../servers/game/internal/player/storage/initialize.go)
+重登时即使省略 `role_id`，game 恢复在线角色前也会用它的实际 ID 查询账号和角色的最新状态。角色在上次进入后被禁用时，本次 `Enter` 会返回 `GAME-ROLE-FORBIDDEN`。背包等玩法数据继续使用已有的内存状态。[恢复在线角色](../servers/game/internal/player/player_manager.go)
+
+account 在本进程的 DB 队列里执行建档事务，先锁账号行并检查状态，再核对本区数量。显式创建和自动建首个角色共用数量约束。每账号每区默认一个角色，`roles_per_zone` 可取 1–100，已禁用角色也计数。显示名允许空，非空最多 64 字节。开放多角色时，手动重复显式创建可能产生多个档案。
+
+新档案带有“等待首次初始化”的标记。game 在角色第一次进入时锁住该角色，在同一个数据库事务里确认标记、写入角色资料、3 次挑战机会和 5 个初始经验道具，并清除标记。某一步失败则整笔回滚，下次进入同一个角色可重试；若已提交但响应丢失，重试只加载已有数据。天然为空的模块可在第一次产生数据时写入。已有角色即使背包为空也不会再次领取初始道具。[玩法初始化](../servers/game/internal/player/storage/initialize.go)

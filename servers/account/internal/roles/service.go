@@ -6,6 +6,7 @@ import (
 	"context"
 
 	"github.com/haihhhhh/ht_server_frame/access"
+	"github.com/haihhhhh/ht_server_frame/idgen"
 	model "github.com/haihhhhh/ht_server_game_template/common/model/database"
 	"github.com/haihhhhh/ht_server_game_template/infrastructure/database"
 	"gorm.io/gorm"
@@ -14,8 +15,10 @@ import (
 const MaxRolesPerZone = 100
 
 type Service struct {
-	DB    *database.Service
-	Zones []Zone
+	DB          *database.Service
+	IDGenerator *idgen.Generator
+	MaxPerZone  int
+	Zones       []Zone
 }
 
 func (roleService *Service) CheckZone(id string, entering bool) error {

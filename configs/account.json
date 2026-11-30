@@ -10,6 +10,7 @@
   "mysql_dsn": "",
   "prefix": "ht_game_dev",
   "db_queues": 4,
+  "roles_per_zone": 1,
   "max_accounts": 128,
   "account_queue": 64,
   "save_seconds": 10,

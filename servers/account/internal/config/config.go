@@ -12,6 +12,7 @@ type Config struct {
 	base.Base
 	Channels       []account.LoginChannel `json:"channels"`
 	AllowTestLogin bool                   `json:"allow_test_login"`
+	RolesPerZone   int                    `json:"roles_per_zone"`
 	MaxAccounts    int                    `json:"max_accounts"`
 	QueueCapacity  int                    `json:"account_queue"`
 	SaveSeconds    int                    `json:"save_seconds"`
@@ -21,6 +22,7 @@ type Config struct {
 func Read(path string) (Config, error) {
 	accountConfig := Config{
 		Base:          base.Default(),
+		RolesPerZone:  1,
 		MaxAccounts:   128,
 		QueueCapacity: 64,
 		SaveSeconds:   10,
@@ -37,7 +39,9 @@ func Read(path string) (Config, error) {
 	if err := roles.Validate(accountConfig.Zones); err != nil {
 		return accountConfig, err
 	}
-	if accountConfig.MaxAccounts < 1 ||
+	if accountConfig.RolesPerZone < 1 ||
+		accountConfig.RolesPerZone > roles.MaxRolesPerZone ||
+		accountConfig.MaxAccounts < 1 ||
 		accountConfig.MaxAccounts > 100000 ||
 		accountConfig.QueueCapacity < 1 ||
 		accountConfig.QueueCapacity > 4096 ||

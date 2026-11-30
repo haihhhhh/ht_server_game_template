@@ -22,10 +22,13 @@ import (
 	pb "github.com/haihhhhh/ht_server_game_template/common/protocol/generated"
 	"github.com/haihhhhh/ht_server_game_template/infrastructure/database"
 	"github.com/haihhhhh/ht_server_game_template/infrastructure/logging"
-	"github.com/haihhhhh/ht_server_game_template/servers/game/internal/role"
+	"github.com/haihhhhh/ht_server_game_template/servers/game/internal/player/storage"
 )
 
 var ErrBusy = errcode.ErrPlayerBusy
+
+// ErrRoleNotSelected 供网关判断是否需要找 account 选角，不发给客户端。
+var ErrRoleNotSelected = errors.New("尚未选择角色")
 
 // loading 和 retainUntilRelease 由 PlayerManager.mu 保护；closed 关闭后才能读取 saved。
 type onlinePlayerEntry struct {
@@ -52,7 +55,6 @@ type PlayerManager struct {
 	SaveInterval           time.Duration
 	mu                     sync.RWMutex
 	DB                     *database.Service
-	RoleService            *role.Service
 	onlinePlayersByAccount map[int64]*onlinePlayerEntry
 	bindingsByAccount      map[int64]playerBinding
 	closing                bool
@@ -122,6 +124,10 @@ func (playerManager *PlayerManager) Enter(ctx context.Context, accountID int64, 
 			playerManager.mu.Unlock()
 			return nil, ErrBusy
 		}
+		if roleID == 0 {
+			playerManager.mu.Unlock()
+			return nil, ErrRoleNotSelected
+		}
 		playerEntry, err = playerManager.newOnlinePlayerEntry(accountID)
 		if err != nil {
 			playerManager.mu.Unlock()
@@ -141,14 +147,20 @@ func (playerManager *PlayerManager) Enter(ctx context.Context, accountID int64, 
 			if loadErr := playerManager.load(task, accountID, zone, roleID, onlinePlayer); loadErr != nil {
 				return nil, loadErr
 			}
-			if checkErr := playerManager.checkQueued(accountID, &binding, playerEntry); checkErr != nil {
-				return nil, checkErr
+		} else {
+			currentRoleID, roleErr := onlinePlayer.currentRoleForEnter(zone, roleID)
+			if roleErr != nil {
+				return nil, roleErr
 			}
-		} else if refreshErr := onlinePlayer.components.RefreshConfig(); refreshErr != nil {
-			return nil, refreshErr
+			if entryErr := storage.CheckRoleForResume(task, playerManager.DB, accountID, zone, currentRoleID); entryErr != nil {
+				return nil, entryErr
+			}
+			if refreshErr := onlinePlayer.components.RefreshConfig(); refreshErr != nil {
+				return nil, refreshErr
+			}
 		}
-		if zone != onlinePlayer.profile.Role().Zone || (roleID != 0 && roleID != onlinePlayer.profile.Role().ID) {
-			return nil, errors.New("Player: leave current role first")
+		if checkErr := playerManager.checkQueued(accountID, &binding, playerEntry); checkErr != nil {
+			return nil, checkErr
 		}
 		return onlinePlayer.components.Current(), nil
 	})

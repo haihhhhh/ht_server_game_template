@@ -63,8 +63,10 @@ func Run() error {
 			LoginChannels: loginChannels,
 		}
 		roleService := &roles.Service{
-			DB:    resources.DB,
-			Zones: accountConfig.Zones,
+			DB:          resources.DB,
+			IDGenerator: idGenerator,
+			MaxPerZone:  accountConfig.RolesPerZone,
+			Zones:       accountConfig.Zones,
 		}
 		return accountApp, registerRoutes(accountApp, accountManager, accountService, roleService, accountOwnerRegistry)
 	})

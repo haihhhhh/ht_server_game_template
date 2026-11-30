@@ -4,6 +4,7 @@ package handler
 
 import (
 	"context"
+	"errors"
 	"sync"
 
 	"github.com/golang/protobuf/ptypes/wrappers"
@@ -107,6 +108,9 @@ func (playerSessionRPC *PlayerSessionRPC) receive(ctx context.Context, requestPa
 			return nil, err
 		}
 		state, enterErr := playerSessionRPC.PlayerManager.Enter(requestContext, accountID, request.(*pb.EnterReq))
+		if errors.Is(enterErr, player.ErrRoleNotSelected) {
+			return clusterlink.Encode(clusterlink.Reply{NeedsRoleSelection: true})
+		}
 		if enterErr != nil {
 			return nil, enterErr
 		}

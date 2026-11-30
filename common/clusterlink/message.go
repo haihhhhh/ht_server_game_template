@@ -43,11 +43,13 @@ type Command struct {
 	Order      LoginOrder
 }
 type Reply struct {
-	Assignment *placement.Assignment `json:",omitempty"`
-	Redirect   *placement.Assignment `json:",omitempty"` // 竞争失败且尚未执行业务时返回实际归属。
-	Payload    []byte
-	Previous   Binding
-	Current    Binding
+	// 已绑定的 game 确认没有在线角色时，网关才请 account 选角或建档。
+	NeedsRoleSelection bool                  `json:",omitempty"`
+	Assignment         *placement.Assignment `json:",omitempty"`
+	Redirect           *placement.Assignment `json:",omitempty"` // 竞争失败且尚未执行业务时返回实际归属。
+	Payload            []byte
+	Previous           Binding
+	Current            Binding
 }
 
 func Encode(v any) (*wrappers.BytesValue, error) {

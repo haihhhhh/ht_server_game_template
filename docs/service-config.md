@@ -11,8 +11,8 @@
 | 服务 | 业务资源 | 服务专用 JSON 字段与默认值 |
 | --- | --- | --- |
 | gateway | WebSocket、在线连接、账号和玩家的归属登记查询。 | `address` 为 `127.0.0.1:3250`，`max_sessions` 为 128。下线通知完成前仍占名额，同网关顶号复用账号条目。 |
-| account | MySQL、发号器、`account-owners` 归属、逻辑区目录。 | `max_accounts` 128，`account_queue` 64，`save_seconds` 10，`zones` 默认一个开放的 `default` 区。 |
-| game | MySQL、发号器、Luban 表、`game-owners` 玩家归属、`bosses` 公共状态归属。 | `roles_per_zone` 1，`max_players` 128，`player_queue` 64，`tick_ms` 1000，`save_seconds` 10。 |
+| account | MySQL、发号器、`account-owners` 归属、逻辑区与角色目录。 | `roles_per_zone` 1（每账号每区角色上限，1–100），`max_accounts` 128，`account_queue` 64，`save_seconds` 10，`zones` 默认一个开放的 `default` 区。 |
+| game | MySQL、发号器、Luban 表、`game-owners` 玩家归属、`bosses` 公共状态归属。 | `max_players` 128，`player_queue` 64，`tick_ms` 1000，`save_seconds` 10。 |
 | world | MySQL、`bosses` 归属和 Boss 内存状态。 | `max_scopes` 128，`queue_capacity` 64，`save_seconds` 10。 |
 
 四个服务均连接 NATS 和 etcd 并使用环境业务时钟。`db_queues` 默认为 4，打开数据库时接受 1–8。只有 game 打开 `tables` 指定的表包，默认目录为 `tables/exported`。网关用同一个账号 ID 查两个目录：`account-owners` 给出负责在线账号的 account 节点，`game-owners` 给出负责在线玩家的 game 节点。样例见 [configs](../configs/)。
@@ -31,7 +31,7 @@ account、game 和 world 各读自己 JSON 里的 `mysql_dsn`，值包含数据�
 
 本机可将 `configs/game.json` 复制为 `configs/game.local.json`，在副本中填写连接串，以 `-config configs/game.local.json` 启动。account 和 world 同理，各自使用对应文件。`configs/*.local.json` 已被 Git 忽略，含真实密码的配置留在本机。
 
-模板按同一业务库运行。每个服务的镜像部署时提供自己的 JSON，分别填写该进程使用的地址和凭据，库名指向当前业务库。
+模板按同一业务库运行。每个服务的镜像部署时提供自己的 JSON，分别填写该进程使用的地址和凭据，库名指向当前业务库。account 写入角色档案，game 在进入角色时读取并更新同一行，因此这两个服务必须能读写同一份角色表。
 
 ## 环境变量
 

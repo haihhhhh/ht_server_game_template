@@ -11,8 +11,6 @@ import (
 	"github.com/haihhhhh/ht_server_game_template/servers/game/internal/config"
 	"github.com/haihhhhh/ht_server_game_template/servers/game/internal/handler"
 	"github.com/haihhhhh/ht_server_game_template/servers/game/internal/player"
-	"github.com/haihhhhh/ht_server_game_template/servers/game/internal/player/storage"
-	"github.com/haihhhhh/ht_server_game_template/servers/game/internal/role"
 )
 
 func Run() error {
@@ -21,8 +19,8 @@ func Run() error {
 		return err
 	}
 	return runtime.Run("game", gameConfig.Base, func(resources *runtime.Resources) (*app.App, error) {
-		idGenerator, buildErr := resources.OpenIDGenerator(gameConfig.Base)
-		if buildErr != nil {
+		// 项目后续给装备等玩法对象发号时，可使用本进程独占的发号节点。
+		if _, buildErr := resources.OpenIDGenerator(gameConfig.Base); buildErr != nil {
 			return nil, buildErr
 		}
 		if openErr := resources.OpenDatabase(gameConfig.Base); openErr != nil {
@@ -40,19 +38,11 @@ func Run() error {
 			return nil, buildErr
 		}
 
-		// 玩家循环由 PlayerManager 托管；角色服务只在请求中调用。
-		roleService := &role.Service{
-			IDGenerator: idGenerator,
-			DB:          resources.DB,
-			MaxPerZone:  gameConfig.RolesPerZone,
-			Initialize:  storage.RoleInitializer(),
-		}
 		playerManager := &player.PlayerManager{
+			BossOwnerRegistry: bossOwnerRegistry,
 			ConfigTables:      resources.Data,
 			Clock:             resources.Clock,
 			DB:                resources.DB,
-			RoleService:       roleService,
-			BossOwnerRegistry: bossOwnerRegistry,
 			MaxPlayers:        gameConfig.MaxPlayers,
 			QueueCapacity:     gameConfig.PlayerQueue,
 			TickInterval:      time.Duration(gameConfig.TickMS) * time.Millisecond,
@@ -83,6 +73,6 @@ func Run() error {
 		}
 		playerManager.App = gameApp
 		playerSessions.App = gameApp
-		return gameApp, registerRoutes(gameApp, playerSessions, roleService)
+		return gameApp, registerRoutes(gameApp, playerSessions)
 	})
 }
