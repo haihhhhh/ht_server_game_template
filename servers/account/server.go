@@ -13,7 +13,7 @@ import (
 )
 
 func Run() error {
-	accountConfig, err := config.Read(base.Path())
+	accountConfig, err := config.Read(base.Path("configs/account.json"))
 	if err != nil {
 		return err
 	}

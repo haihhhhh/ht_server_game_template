@@ -46,14 +46,16 @@ func Default() Base {
 		Log:      logging.Default(),
 	}
 }
-func Path() string {
-	p := flag.String("config", "", "项目 JSON 配置路径")
+
+func Path(defaultPath string) string {
+	configPath := flag.String("config", defaultPath, "项目 JSON 配置路径")
 	flag.Parse()
-	return *p
+	return *configPath
 }
+
 func Read(path string, target any) error {
 	if path == "" {
-		return nil
+		return errors.New("config: empty file path")
 	}
 	f, err := os.Open(path)
 	if err != nil {

@@ -1,6 +1,8 @@
 # 服务运行配置
 
-启动脚本的第二个参数是服务 JSON 配置，例如 `scripts\Start.bat game configs\game.json`。程序先装入默认值，再读取 `-config` 文件、应用允许的环境变量，最后校验并打开本服务所需的资源。文件最大 64 KiB；未知字段或第二个 JSON 值会导致启动失败。修改运行配置后重启进程，配置表的 `reload-tables` 单独生效。
+从模板根目录启动时，gateway、account、game、world 默认各读自己的 `configs/<服务名>.json`。在 GoLand 中将工作目录设为模板根目录即可。要为其他实例指定配置，直接运行程序时传 `-config configs/game-2.local.json`，或把路径作为启动脚本的第二个参数，例如 `scripts\Start.bat game configs\game-2.local.json`。
+
+程序先用内置默认值初始化字段，再读取选中的文件，最后应用允许的环境变量并校验。文件缺失、超过 64 KiB、包含未知字段或第二个 JSON 值，都会导致启动失败。修改运行配置后重启进程，配置表的 `reload-tables` 单独生效。
 
 ## 哪个服务需要什么
 

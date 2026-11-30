@@ -13,7 +13,7 @@ import (
 )
 
 func Run() error {
-	worldConfig, err := config.Read(base.Path())
+	worldConfig, err := config.Read(base.Path("configs/world.json"))
 	if err != nil {
 		return err
 	}

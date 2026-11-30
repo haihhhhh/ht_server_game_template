@@ -11,7 +11,7 @@ import (
 )
 
 func Run() error {
-	gatewayConfig, err := config.Read(base.Path())
+	gatewayConfig, err := config.Read(base.Path("configs/gateway.json"))
 	if err != nil {
 		return err
 	}

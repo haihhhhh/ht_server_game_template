@@ -50,7 +50,7 @@ sh scripts/Build.sh
 ```bat
 scripts\Start.bat account configs\account.json
 scripts\Start.bat game configs\game.json
-scripts\Start.bat gateway configs\gateway.json
+scripts\Start.bat gateway
 ```
 
 在客户端终端执行 `bin\client.exe -zone default -use-exp-item 1`。需要挑战 Boss 时，在另一个终端运行 `scripts\Start.bat world configs\world.json` 并为客户端添加 `-boss`。Linux 分别使用 `sh scripts/Start.sh <服务> configs/<服务>.json` 和 `./bin/client`。更多操作见[示例客户端](sample-client.md)。

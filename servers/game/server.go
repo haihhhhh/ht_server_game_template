@@ -16,7 +16,7 @@ import (
 )
 
 func Run() error {
-	gameConfig, err := config.Read(base.Path())
+	gameConfig, err := config.Read(base.Path("configs/game.json"))
 	if err != nil {
 		return err
 	}
