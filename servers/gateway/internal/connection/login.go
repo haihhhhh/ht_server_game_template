@@ -3,6 +3,7 @@ package connection
 import (
 	"context"
 	"crypto/rand"
+	"time"
 
 	"github.com/golang/protobuf/ptypes/wrappers"
 	"github.com/haihhhhh/ht_server_frame/access"
@@ -80,13 +81,8 @@ func (connectionManager *Manager) bindBackends(ctx context.Context, entry *conne
 	if err = connectionManager.directory(ctx, entry, clusterlink.Check, new(pb.CurrentReq), new(pb.ListRolesRep)); err != nil {
 		return err
 	}
-	if err = connectionManager.closePrevious(ctx, previousAccount); err != nil {
+	if err = closePreviousConnections(ctx, connectionManager.App.ServerID(), previousAccount, previousGame, connectionManager.closePrevious); err != nil {
 		return err
-	}
-	if previousGame != previousAccount {
-		if err = connectionManager.closePrevious(ctx, previousGame); err != nil {
-			return err
-		}
 	}
 	if err = ctx.Err(); err != nil {
 		return err
@@ -98,10 +94,31 @@ func (connectionManager *Manager) bindBackends(ctx context.Context, entry *conne
 	return nil
 }
 
-func (connectionManager *Manager) closePrevious(ctx context.Context, old clusterlink.Binding) error {
-	if old.Gateway == "" || old.Gateway == connectionManager.App.ServerID() {
+// 两个后端可能记着不同的旧连接。两次关闭通知共用这段时间，至少给登录回包留一半剩余时间。
+func closePreviousConnections(ctx context.Context, gatewayID string, previousAccount, previousGame clusterlink.Binding, notify func(context.Context, clusterlink.Binding) error) error {
+	closeAccount := previousAccount.Gateway != "" && previousAccount.Gateway != gatewayID
+	closeGame := previousGame.Gateway != "" && previousGame.Gateway != gatewayID && previousGame != previousAccount
+	if !closeAccount && !closeGame {
 		return nil
 	}
+	wait := 500 * time.Millisecond
+	if deadline, ok := ctx.Deadline(); ok {
+		wait = min(wait, time.Until(deadline)/2)
+	}
+	closeCtx, cancel := context.WithTimeout(ctx, wait)
+	defer cancel()
+	if closeAccount {
+		if err := notify(closeCtx, previousAccount); err != nil {
+			return err
+		}
+	}
+	if closeGame {
+		return notify(closeCtx, previousGame)
+	}
+	return nil
+}
+
+func (connectionManager *Manager) closePrevious(ctx context.Context, old clusterlink.Binding) error {
 	requestPacket, err := clusterlink.Encode(old)
 	if err != nil {
 		return err
