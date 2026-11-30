@@ -6,25 +6,24 @@ import (
 	"errors"
 	"flag"
 	"io"
-	"net/url"
 	"os"
 	"strings"
 
 	"github.com/go-sql-driver/mysql"
+	"github.com/haihhhhh/ht_server_frame/app"
 	"github.com/haihhhhh/ht_server_game_template/infrastructure/logging"
 )
 
 type Base struct {
-	IDNode         int64          `json:"id_node"`
-	NATS           string         `json:"nats"`
-	Etcd           string         `json:"etcd"`
-	Prefix         string         `json:"prefix"`
-	PrivateNetwork bool           `json:"private_network"`
-	Tables         string         `json:"tables"`
-	DBQueues       int            `json:"db_queues"`
-	DSN            string         `json:"mysql_dsn,omitempty"`
-	Instance       string         `json:"instance"`
-	Log            logging.Config `json:"log"`
+	IDNode   int64          `json:"id_node"`
+	NATS     string         `json:"nats"`
+	Etcd     string         `json:"etcd"`
+	Prefix   string         `json:"prefix"`
+	Tables   string         `json:"tables"`
+	DBQueues int            `json:"db_queues"`
+	DSN      string         `json:"mysql_dsn,omitempty"`
+	Instance string         `json:"instance"`
+	Log      logging.Config `json:"log"`
 	// 以下字段由进程环境提供，NATS 密码也可从指定的文件读取。
 	NATSUser           string `json:"-"`
 	NATSPassword       string `json:"-"`
@@ -109,17 +108,18 @@ func (c Base) Validate() error {
 	if c.Prefix == "" || len(c.Prefix) > 64 || strings.ContainsAny(c.Prefix, "/\\") || len(c.Instance) > 128 {
 		return errors.New("config: invalid base limits")
 	}
-	if _, err := c.NATSConnection(); err != nil {
+	natsConnection, err := c.NATSConnection()
+	if err != nil {
 		return err
 	}
-	for _, value := range []string{c.Etcd} {
-		u, e := url.Parse(value)
-		if e != nil || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || (u.Path != "" && u.Path != "/") {
-			return errors.New("config: invalid cluster endpoint")
-		}
-		if u.Scheme != "http" && u.Scheme != "https" {
-			return errors.New("config: unsupported cluster endpoint scheme")
-		}
+	// 业务时钟先于 Pitaya 连接 etcd，在打开资源前统一检查集群地址。
+	clusterConfig := app.ClusterConfig{
+		NATS:   natsConnection,
+		Etcd:   c.Etcd,
+		Prefix: c.Prefix,
+	}
+	if err = clusterConfig.Validate(); err != nil {
+		return err
 	}
 	if c.DiagnosticsAddress != "" && c.DiagnosticsToken == "" {
 		return errors.New("config: diagnostic token required")

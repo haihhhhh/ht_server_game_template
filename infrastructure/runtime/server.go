@@ -170,14 +170,11 @@ func NewApp(serviceType, address string, baseConfig config.Base, resources *Reso
 	if err != nil {
 		return nil, err
 	}
-	clusterConfig := app.LocalClusterConfig{
+	clusterConfig := app.ClusterConfig{
 		Frontend: serviceType == "gateway",
 		NATS:     natsConnection,
 		Etcd:     baseConfig.Etcd,
 		Prefix:   baseConfig.Prefix,
 	}
-	if baseConfig.PrivateNetwork {
-		return app.NewPrivateCluster(appConfig, clusterConfig, entries...)
-	}
-	return app.NewLocalCluster(appConfig, clusterConfig, entries...)
+	return app.NewCluster(appConfig, clusterConfig, entries...)
 }

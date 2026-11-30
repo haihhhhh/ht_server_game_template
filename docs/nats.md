@@ -14,6 +14,6 @@ gateway、account、game 和 world 都通过 NATS 通信。同一环境的四个
 
 `nats` 或 `HT_NATS` 接受 `nats://IP:端口`、`tls://IP:端口`，最多 16 个，逗号分隔。只填写地址，URL 内的用户名、密码、路径和查询参数会被拒绝。`tls://` 使用 NATS 客户端的系统信任证书，证书须适用于所填 IP。
 
-`private_network` 默认为 `false`，NATS、etcd 和前端监听使用回环 IP。跨机时在可信内网显式启用 `private_network`，NATS 和 etcd 地址可填写私有或回环 IP。框架接受的 etcd 格式为 `http://IP:端口`。不能在这些位置用 DNS 名代替 IP。对外的网关监听和基础服务隔离由部署者配置。
+gateway 的 `address` 决定客户端从哪里连接，默认监听 `127.0.0.1:3250`。让局域网内的客户端联调时，将其改为网关机器的局域网 IP 和端口即可。NATS 和 etcd 分别使用 `nats`、`etcd` 中的回环或私网 IP。它们部署在另一台机器时，填写对方实际监听的内网地址。etcd 使用 `http://IP:端口`，两种服务的主机部分都须是 IP 字面值。
 
 多个 NATS 地址只向客户端提供可连接的节点。部署 NATS 集群时，另行配置节点间的 routes、认证和一致的账号信息。不同环境使用隔离的消息空间；etcd 的 `prefix` 只区分发现及相应业务键，不能隔离 NATS 消息。

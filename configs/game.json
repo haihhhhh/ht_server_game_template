@@ -4,7 +4,6 @@
   "etcd": "http://127.0.0.1:12379",
   "mysql_dsn": "",
   "prefix": "ht_game_dev",
-  "private_network": false,
   "tables": "tables/exported",
   "roles_per_zone": 1,
   "max_players": 128,
