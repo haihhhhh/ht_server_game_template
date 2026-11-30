@@ -39,20 +39,20 @@ sh scripts/Build.sh
 ## 准备基础服务
 
 - 启动 NATS 和 etcd。模板样例使用 `nats://127.0.0.1:14222` 和 `http://127.0.0.1:12379`。Windows 开发环境可先按框架指南生成配置并手工启动 etcd，再用模板配置启动有四个服务用户的 NATS。[本机 etcd 步骤](https://github.com/haihhhhh/ht_server_frame/blob/master/docs/implementation/local-services.md) · [模板 NATS 配置](nats.md)
-- 在 MySQL 创建开发库，例如 `CREATE DATABASE ht_game_dev CHARACTER SET utf8mb4 COLLATE utf8mb4_bin;`。`account`、`game` 和 `world` 使用同一库，启动时按模型迁移表，数据库用户需要相应的 DDL 和读写权限。为它们设置 `HT_MYSQL_DSN`，格式示意为 `用户:密码@tcp(地址:端口)/ht_game_dev?parseTime=true&charset=utf8mb4`。
+- 在 MySQL 创建业务库，例如 `CREATE DATABASE ht_game_dev CHARACTER SET utf8mb4 COLLATE utf8mb4_bin;`。将 `configs/account.json`、`game.json`、`world.json` 分别复制为同目录下的 `account.local.json`、`game.local.json`、`world.local.json`。在三个副本的 `mysql_dsn` 中分别填写各服务可访问的地址、凭据和相同的业务库名。各数据库用户需要相应的 DDL 和读写权限。[连接串格式](service-config.md#配置各服务的-mysql-地址)
 - 各服务须使用同一环境的 NATS、etcd 和 `prefix`。每个服务进程单独设置 `HT_NATS_USER` 为服务名、`HT_NATS_PASSWORD` 为其在 NATS 上的密码。`account` 和示例客户端还需设置相同的 `HT_DEV_TICKET`（16–128 字节）。此票据只对应一个固定开发账号，正式项目在 account 入口替换验证器。
 - 确认 `account` 和 `game` 的 `id_node` 不重复。样例分别使用 1 和 2，其他发号进程也要分配独立编号。见[配置说明](service-config.md)。
 
 ## 运行
 
-从模板根目录分别在三个终端执行，每个终端使用对应服务的环境变量：
+从模板根目录分别在三个终端执行，每个终端使用对应服务的环境变量。以下命令让 account 和 game 读取刚填写的本机配置，gateway 使用默认的 `configs/gateway.json`。
 
 ```bat
-scripts\Start.bat account configs\account.json
-scripts\Start.bat game configs\game.json
+scripts\Start.bat account configs\account.local.json
+scripts\Start.bat game configs\game.local.json
 scripts\Start.bat gateway
 ```
 
-在客户端终端执行 `bin\client.exe -zone default -use-exp-item 1`。需要挑战 Boss 时，在另一个终端运行 `scripts\Start.bat world configs\world.json` 并为客户端添加 `-boss`。Linux 分别使用 `sh scripts/Start.sh <服务> configs/<服务>.json` 和 `./bin/client`。更多操作见[示例客户端](sample-client.md)。
+在客户端终端执行 `bin\client.exe -zone default -use-exp-item 1`。需要挑战 Boss 时，在另一个终端运行 `scripts\Start.bat world configs\world.local.json` 并为客户端添加 `-boss`。Linux 启动方式相同，例如 `sh scripts/Start.sh game configs/game.local.json`，客户端使用 `./bin/client`。更多操作见[示例客户端](sample-client.md)。
 
 在服务终端输入 `status` 查看运行状态，输入 `stop` 正常停服。运行机需要服务程序、配置、game 的完整表包及基础服务连接，部署步骤见[运行手册](operations.md)。

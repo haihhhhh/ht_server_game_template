@@ -17,13 +17,27 @@
 
 `zones` 中每项含 `id`、`name` 和 `open`。共 1–100 项，ID 唯一，ID 和名称分别最多 64、128 字节。各 account 实例使用同一份区服配置。玩家 Tick 按进入后经过的时间触发；慢请求跨过多个周期时合并为一次。周期保存从每次尝试结束起重新计时。详见[玩家模块](player-modules.md)。
 
+## 配置各服务的 MySQL 地址
+
+account、game 和 world 各读自己 JSON 里的 `mysql_dsn`，值包含数据库用户、密码、地址、端口和库名。gateway 无需配置数据库。下面是 game 配置中的一个字段示例，替换其中的占位值即可。
+
+```json
+{
+  "mysql_dsn": "用户:密码@tcp(主机:3306)/库名?parseTime=true&charset=utf8mb4"
+}
+```
+
+本机可将 `configs/game.json` 复制为 `configs/game.local.json`，在副本中填写连接串，以 `-config configs/game.local.json` 启动。account 和 world 同理，各自使用对应文件。`configs/*.local.json` 已被 Git 忽略，含真实密码的配置留在本机。
+
+模板按同一业务库运行。每个服务的镜像部署时提供自己的 JSON，分别填写该进程使用的地址和凭据，库名指向当前业务库。
+
 ## 环境变量
 
 | 变量 | 作用 |
 | --- | --- |
 | `HT_NATS`、`HT_ETCD` | 覆盖 JSON 中的 `nats`、`etcd`。地址格式、认证和网络隔离见 [NATS 配置](nats.md)。 |
 | `HT_NATS_USER`、`HT_NATS_PASSWORD` | 各个服务进程都需要的 NATS 凭据。 |
-| `HT_MYSQL_DSN` | account、game、world 的数据库连接串，必须带库名。 |
+| `HT_MYSQL_DSN` | 当前服务的 `mysql_dsn` 缺失或为空时，从进程环境读取带库名的连接串。 |
 | `HT_DEV_TICKET` | account 和示例客户端使用相同的开发票据。 |
 | `HT_INSTANCE`、`HT_LOG_LEVEL` | 分别覆盖实例日志标识和进程日志等级，对业务与 Pitaya 日志一起生效。`instance` 留空时生成本次进程的标识。实例日志标识与 Pitaya 发给本次运行的 `server_id` 各有用途。 |
 | `HT_DIAGNOSTICS_ADDR`、`HT_DIAGNOSTICS_TOKEN`、`HT_PPROF`、`HT_TRACE` | 控制回环诊断端口、访问凭据、性能采样和链路追踪，见[日志与诊断](observability.md)。 |

@@ -22,10 +22,10 @@ type Base struct {
 	PrivateNetwork bool           `json:"private_network"`
 	Tables         string         `json:"tables"`
 	DBQueues       int            `json:"db_queues"`
+	DSN            string         `json:"mysql_dsn,omitempty"`
 	Instance       string         `json:"instance"`
 	Log            logging.Config `json:"log"`
-	// 凭据只允许从明确的环境变量读取，不接受 JSON 内嵌秘密。
-	DSN                string `json:"-"`
+	// 以下字段由进程环境提供。
 	NATSUser           string `json:"-"`
 	NATSPassword       string `json:"-"`
 	DevTicket          string `json:"-"`
@@ -84,7 +84,6 @@ func (c *Base) Environment() {
 		"HT_NATS_PASSWORD":     &c.NATSPassword,
 		"HT_ETCD":              &c.Etcd,
 		"HT_INSTANCE":          &c.Instance,
-		"HT_MYSQL_DSN":         &c.DSN,
 		"HT_DEV_TICKET":        &c.DevTicket,
 		"HT_DIAGNOSTICS_ADDR":  &c.DiagnosticsAddress,
 		"HT_DIAGNOSTICS_TOKEN": &c.DiagnosticsToken,
@@ -93,6 +92,10 @@ func (c *Base) Environment() {
 		if value, ok := os.LookupEnv(name); ok {
 			*dest = value
 		}
+	}
+	// 独立部署时，以当前服务的配置为准；旧部署仍可仅通过环境变量提供连接串。
+	if c.DSN == "" {
+		c.DSN = os.Getenv("HT_MYSQL_DSN")
 	}
 	c.Pprof = os.Getenv("HT_PPROF") == "1"
 	c.Trace = os.Getenv("HT_TRACE") == "1"
@@ -125,7 +128,7 @@ func (c Base) ValidateDatabase() error {
 		return errors.New("config: invalid database queue count")
 	}
 	if c.DSN == "" {
-		return errors.New("config: HT_MYSQL_DSN required")
+		return errors.New("config: 请在当前服务的配置文件填写 mysql_dsn，或设置 HT_MYSQL_DSN")
 	}
 	if parsed, err := mysql.ParseDSN(c.DSN); err != nil || parsed.DBName == "" {
 		return errors.New("config: invalid MySQL DSN or missing database name")

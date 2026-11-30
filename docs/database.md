@@ -1,6 +1,6 @@
 # 进程内数据库服务
 
-account、game、world 各自打开 MySQL 连接池和一组数据库任务队列。gateway 不连库。账号和角色主键为有符号 64 位整数，由项目发号器创建。配置 `HT_MYSQL_DSN` 指向已创建的数据库，数据库账号需有建表和迁移权限。
+account、game、world 各自打开 MySQL 连接池和一组数据库任务队列。gateway 不连库。账号和角色主键为有符号 64 位整数，由项目发号器创建。各服务的 `mysql_dsn` 应指向已创建的数据库，数据库账号需有建表和迁移权限。[配置各服务的 MySQL 地址](service-config.md#配置各服务的-mysql-地址)
 
 ## 启动建表
 

@@ -15,14 +15,14 @@ import (
 // openMySQL 连接已存在的数据库；连接成功后由 Open 按项目统一模型清单执行迁移。
 func openMySQL(ctx context.Context, dsn string, businessNow func() time.Time) (*gorm.DB, error) {
 	if strings.TrimSpace(dsn) == "" {
-		return nil, errors.New("HT_MYSQL_DSN is required")
+		return nil, errors.New("数据库连接串不能为空")
 	}
 	cfg, err := driver.ParseDSN(dsn)
 	if err != nil {
 		return nil, errors.New("invalid MySQL DSN")
 	}
 	if cfg.DBName == "" {
-		return nil, errors.New("HT_MYSQL_DSN must specify a database name")
+		return nil, errors.New("数据库连接串缺少库名")
 	}
 	cfg.ParseTime = true
 	cfg.Timeout, cfg.ReadTimeout, cfg.WriteTimeout = 3*time.Second, 3*time.Second, 3*time.Second
