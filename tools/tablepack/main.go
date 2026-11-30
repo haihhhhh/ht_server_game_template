@@ -12,6 +12,7 @@ import (
 
 	"github.com/haihhhhh/ht_server_frame/tables"
 	"github.com/haihhhhh/ht_server_game_template/common/gamedata"
+	"github.com/haihhhhh/ht_server_game_template/infrastructure/logging"
 )
 
 func run() error {
@@ -52,8 +53,5 @@ func run() error {
 	return os.WriteFile(filepath.Join(*dir, "manifest.json"), append(data, '\n'), 0644)
 }
 func main() {
-	if err := run(); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
-	}
+	os.Exit(logging.Run("tablepack", run))
 }

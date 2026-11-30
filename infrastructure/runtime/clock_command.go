@@ -43,7 +43,7 @@ func clockCommand(clock *gameclock.Clock, args string) error {
 		if err = clock.SetOffset(ctx, offset); err != nil {
 			return err
 		}
-		slog.Info("已调整环境业务时钟", "command", fields[0], "offset", offset.String())
+		slog.Info("已调整环境业务时钟", "component", "console", "command", fields[0], "offset", offset.String())
 	}
 	realNow := time.Now()
 	businessNow := clock.At(realNow)

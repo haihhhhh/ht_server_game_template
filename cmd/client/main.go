@@ -13,6 +13,7 @@ import (
 	"github.com/gorilla/websocket"
 	"github.com/haihhhhh/ht_server_game_template/common/gamedata"
 	pb "github.com/haihhhhh/ht_server_game_template/common/protocol/generated"
+	"github.com/haihhhhh/ht_server_game_template/infrastructure/logging"
 	"github.com/topfreegames/pitaya/v2/conn/codec"
 	"github.com/topfreegames/pitaya/v2/conn/message"
 	"github.com/topfreegames/pitaya/v2/conn/packet"
@@ -20,10 +21,7 @@ import (
 )
 
 func main() {
-	if err := run(); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
-	}
+	os.Exit(logging.Run("client", run))
 }
 func run() error {
 	address := flag.String("url", "ws://127.0.0.1:3250/", "网关地址")

@@ -19,6 +19,7 @@ import (
 func console(application *app.App, resources *Resources) error {
 	stop, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
+	logger := resources.Logger.With("component", "console")
 	lines := make(chan string)
 	go func() {
 		defer close(lines)
@@ -38,7 +39,7 @@ func console(application *app.App, resources *Resources) error {
 			}
 		}
 	}()
-	fmt.Println("命令：status | clock [offset <时长> | set <RFC3339时间> | reset] | reload-tables <完整配置包目录> | stop；正常停服使用 stop")
+	logger.Info("命令：status | clock [offset <时长> | set <RFC3339时间> | reset] | reload-tables <完整配置包目录> | stop；正常停服使用 stop")
 	for {
 		select {
 		case <-application.Done():
@@ -54,15 +55,16 @@ func console(application *app.App, resources *Resources) error {
 			switch command {
 			case "clock":
 				if err := clockCommand(resources.Clock, arg); err != nil {
-					fmt.Println(err)
+					logger.Warn("时钟命令执行失败", "error", err)
 				}
 			case "status":
+				// 主动查询的结果直接回到终端，日志等级调高时仍能查看。
 				fmt.Printf("%+v\n", application.Status())
 			case "stop":
 				return stopServer(application)
 			case "reload-tables":
 				if resources.Data == nil {
-					fmt.Println("当前服务未加载配置表")
+					logger.Warn("当前服务未加载配置表")
 					continue
 				}
 				manifest, err := gamedata.Manifest(strings.TrimSpace(arg))
@@ -72,12 +74,12 @@ func console(application *app.App, resources *Resources) error {
 					finish()
 				}
 				if err != nil {
-					fmt.Println("重载失败，保留原配置；检查路径、清单和内容")
+					logger.Error("重载失败，保留原配置；检查路径、清单和内容")
 				} else {
-					fmt.Println("重载完成；业务运行对象由项目决定是否更新")
+					logger.Info("重载完成；业务运行对象由项目决定是否更新")
 				}
 			default:
-				fmt.Println("未知命令")
+				logger.Warn("未知命令")
 			}
 		}
 	}

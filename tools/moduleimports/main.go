@@ -14,6 +14,8 @@ import (
 	"sort"
 	"strings"
 	"text/template"
+
+	"github.com/haihhhhh/ht_server_game_template/infrastructure/logging"
 )
 
 //go:embed templates/imports.go.tmpl
@@ -85,8 +87,5 @@ func generate() error {
 }
 
 func main() {
-	if err := generate(); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
-	}
+	os.Exit(logging.Run("moduleimports", generate))
 }

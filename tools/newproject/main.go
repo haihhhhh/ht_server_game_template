@@ -4,6 +4,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"os/exec"
 	"path"
@@ -11,6 +12,8 @@ import (
 	"regexp"
 	"runtime"
 	"strings"
+
+	"github.com/haihhhhh/ht_server_game_template/infrastructure/logging"
 )
 
 type project struct {
@@ -111,7 +114,7 @@ func create(module string) error {
 		if err = os.Mkdir(repo.target, 0755); err != nil {
 			return err
 		}
-		fmt.Println("创建", repo.target)
+		slog.Info("已创建项目目录", "path", repo.target)
 		if err = run(repo.target, "git", "init", "-q"); err != nil {
 			return err
 		}
@@ -138,7 +141,7 @@ func create(module string) error {
 	if err = script(target, "Build"); err != nil {
 		return fmt.Errorf("构建失败，可在 %s 重新运行 Build: %w", target, err)
 	}
-	fmt.Printf("项目已创建并通过编译：%s\n", target)
+	slog.Info("项目已创建并通过编译", "path", target)
 	return nil
 }
 func main() {
@@ -146,8 +149,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, "用法：Create-Project <新项目的 Go module 名称>")
 		os.Exit(1)
 	}
-	if err := create(os.Args[1]); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
-	}
+	os.Exit(logging.Run("newproject", func() error {
+		return create(os.Args[1])
+	}))
 }
