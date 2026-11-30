@@ -11,13 +11,13 @@ import (
 )
 
 // 首次关联先占本机名额；全局索引锁只保护条目，登记归属时只持有本账号的锁。
-func (sessions *PlayerSessionRPC) lockEntry(account int64, action clusterlink.Action) (*owned, bool, error) {
+func (sessions *PlayerSessionRPC) lockEntry(accountID int64, action clusterlink.Action) (*owned, bool, error) {
 	sessions.mu.Lock()
 	if sessions.closing {
 		sessions.mu.Unlock()
 		return nil, false, player.ErrBusy
 	}
-	entry := sessions.users[account]
+	entry := sessions.users[accountID]
 	if entry == nil {
 		if action == clusterlink.Disconnect {
 			sessions.mu.Unlock()
@@ -32,7 +32,7 @@ func (sessions *PlayerSessionRPC) lockEntry(account int64, action clusterlink.Ac
 		}
 		entry = &owned{}
 		entry.mu.Lock()
-		sessions.users[account] = entry
+		sessions.users[accountID] = entry
 		sessions.mu.Unlock()
 		return entry, true, nil
 	}
@@ -45,17 +45,17 @@ func (sessions *PlayerSessionRPC) lockEntry(account int64, action clusterlink.Ac
 	return entry, false, nil
 }
 
-func (sessions *PlayerSessionRPC) discardReservation(account int64, entry *owned) {
+func (sessions *PlayerSessionRPC) discardReservation(accountID int64, entry *owned) {
 	entry.retired = true
 	sessions.mu.Lock()
 	defer sessions.mu.Unlock()
-	if sessions.users[account] == entry {
-		delete(sessions.users, account)
+	if sessions.users[accountID] == entry {
+		delete(sessions.users, accountID)
 	}
 }
 
-func (sessions *PlayerSessionRPC) attach(ctx context.Context, account int64, command clusterlink.Command, binding clusterlink.Binding) (*wrappers.BytesValue, error) {
-	entry, fresh, err := sessions.lockEntry(account, clusterlink.Attach)
+func (sessions *PlayerSessionRPC) attach(ctx context.Context, accountID int64, command clusterlink.Command, binding clusterlink.Binding) (*wrappers.BytesValue, error) {
+	entry, fresh, err := sessions.lockEntry(accountID, clusterlink.Attach)
 	if err != nil {
 		return nil, err
 	}
@@ -63,7 +63,7 @@ func (sessions *PlayerSessionRPC) attach(ctx context.Context, account int64, com
 	if fresh {
 		defer func() {
 			if entry.assignment.AllocationID == "" {
-				sessions.discardReservation(account, entry)
+				sessions.discardReservation(accountID, entry)
 			}
 		}()
 	}
@@ -79,7 +79,7 @@ func (sessions *PlayerSessionRPC) attach(ctx context.Context, account int64, com
 		// 先记住本次编号，即使登记回包丢失，也能仅撤销自己的候选。
 		assigned, err = sessions.GameOwnerRegistry.Claim(ctx, target)
 		if err != nil {
-			sessions.startExit(ctx, account, entry, target, binding, false)
+			sessions.startExit(ctx, accountID, entry, target, binding, false)
 			return nil, err
 		}
 	} else {
@@ -102,10 +102,10 @@ func (sessions *PlayerSessionRPC) attach(ctx context.Context, account int64, com
 		return nil, access.ErrForbidden
 	}
 	entry.assignment = assigned
-	previous, err := sessions.PlayerManager.BindRemote(ctx, account, binding, assigned)
+	previous, err := sessions.PlayerManager.BindRemote(ctx, accountID, binding, assigned)
 	if err != nil {
-		if fresh && !sessions.PlayerManager.HasBinding(account) {
-			sessions.startExit(ctx, account, entry, assigned, binding, false)
+		if fresh && !sessions.PlayerManager.HasBinding(accountID) {
+			sessions.startExit(ctx, accountID, entry, assigned, binding, false)
 		}
 		return nil, err
 	}

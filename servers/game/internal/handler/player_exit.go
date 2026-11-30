@@ -51,7 +51,7 @@ func (playerSessionRPC *PlayerSessionRPC) beginExit(ctx context.Context, account
 }
 
 // startExit 在会话锁内启动一次。已有绑定须先关闭准入，RPC 在锁外等待结果。
-func (playerSessionRPC *PlayerSessionRPC) startExit(ctx context.Context, account int64, entry *owned, assignment placement.Assignment, binding clusterlink.Binding, hasBinding bool) {
+func (playerSessionRPC *PlayerSessionRPC) startExit(ctx context.Context, accountID int64, entry *owned, assignment placement.Assignment, binding clusterlink.Binding, hasBinding bool) {
 	entry.retired = true
 	entry.assignment = assignment
 	entry.exitBinding = binding
@@ -62,12 +62,12 @@ func (playerSessionRPC *PlayerSessionRPC) startExit(ctx context.Context, account
 		defer func() {
 			if recovered := recover(); recovered != nil {
 				entry.exitErr = fmt.Errorf("Player: exit panic: %v", recovered)
-				slog.Error("玩家退出异常，保留退出条目", "account_id", account, "stack", string(debug.Stack()))
+				slog.Error("玩家退出异常，保留退出条目", "account_id", accountID, "stack", string(debug.Stack()))
 			}
 		}()
 		entry.saved = true
 		if hasBinding {
-			entry.saved, entry.exitErr = playerSessionRPC.PlayerManager.Leave(background, account, binding)
+			entry.saved, entry.exitErr = playerSessionRPC.PlayerManager.Leave(background, accountID, binding)
 			if entry.exitErr != nil {
 				return
 			}
@@ -77,17 +77,17 @@ func (playerSessionRPC *PlayerSessionRPC) startExit(ctx context.Context, account
 			if err := playerSessionRPC.releaseAssignment(assignment); err == nil {
 				break
 			} else {
-				slog.Error("玩家归属释放失败，后台稍后重试", "account_id", account, "allocation_id", assignment.AllocationID, "error", err, "retry_seconds", 3)
+				slog.Error("玩家归属释放失败，后台稍后重试", "account_id", accountID, "allocation_id", assignment.AllocationID, "error", err, "retry_seconds", 3)
 			}
 			time.Sleep(3 * time.Second)
 		}
 		if hasBinding {
-			playerSessionRPC.PlayerManager.ForgetRemote(account, binding, assignment)
+			playerSessionRPC.PlayerManager.ForgetRemote(accountID, binding, assignment)
 		}
 		playerSessionRPC.mu.Lock()
 		defer playerSessionRPC.mu.Unlock()
-		if playerSessionRPC.users[account] == entry {
-			delete(playerSessionRPC.users, account)
+		if playerSessionRPC.users[accountID] == entry {
+			delete(playerSessionRPC.users, accountID)
 		}
 	}()
 }

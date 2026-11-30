@@ -11,12 +11,12 @@ import (
 	"github.com/haihhhhh/ht_server_game_template/servers/game/internal/player/storage"
 )
 
-func (playerManager *PlayerManager) load(ctx context.Context, account int64, zone string, roleID int64, onlinePlayer *Player) error {
-	selected, err := playerManager.RoleService.Enter(ctx, account, zone, roleID)
+func (playerManager *PlayerManager) load(ctx context.Context, accountID int64, zone string, roleID int64, onlinePlayer *Player) error {
+	selected, err := playerManager.RoleService.Enter(ctx, accountID, zone, roleID)
 	if err != nil {
 		return err
 	}
-	data, err := storage.Load(ctx, playerManager.DB, account, selected.ID)
+	data, err := storage.Load(ctx, playerManager.DB, accountID, selected.ID)
 	if err != nil {
 		return err
 	}

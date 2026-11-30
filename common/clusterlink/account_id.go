@@ -12,11 +12,11 @@ func AccountUID(accountID int64) string {
 }
 
 // ParseAccountID 读取绑定中的账号 ID，只接受唯一的正整数写法，避免同一账号有多个归属键。
-func ParseAccountID(uid string) (int64, error) {
-	if len(uid) == 0 || uid[0] < '1' || uid[0] > '9' {
+func ParseAccountID(accountUID string) (int64, error) {
+	if len(accountUID) == 0 || accountUID[0] < '1' || accountUID[0] > '9' {
 		return 0, access.ErrUnauthenticated
 	}
-	accountID, err := strconv.ParseInt(uid, 10, 64)
+	accountID, err := strconv.ParseInt(accountUID, 10, 64)
 	if err != nil {
 		return 0, access.ErrUnauthenticated
 	}

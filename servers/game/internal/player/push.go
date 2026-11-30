@@ -12,10 +12,10 @@ import (
 
 // push 只在玩家循环内调用；连接替换也在该循环中执行，因此本次目标不会中途改投。
 func (playerManager *PlayerManager) push(ctx context.Context, onlinePlayer *Player, message proto.Message) error {
-	account := onlinePlayer.profile.Role().AccountID
+	accountID := onlinePlayer.profile.Role().AccountID
 	playerManager.mu.RLock()
-	entry := playerManager.onlinePlayersByAccount[account]
-	binding, bound := playerManager.bindingsByAccount[account]
+	entry := playerManager.onlinePlayersByAccount[accountID]
+	binding, bound := playerManager.bindingsByAccount[accountID]
 	valid := bound && !binding.retired && !playerManager.closing && entry != nil && entry.state == onlinePlayer && !entry.loading && !entry.leaving.Load()
 	playerManager.mu.RUnlock()
 	if !valid {

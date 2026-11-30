@@ -44,8 +44,8 @@ func loadPlayerData(db *gorm.DB, roleID int64) (*modules.LoadData, error) {
 	return data, nil
 }
 
-func Load(ctx context.Context, dbService *database.Service, account, roleID int64) (*modules.LoadData, error) {
-	return database.Query(ctx, dbService, database.AccountKey(account), 256, func(db *gorm.DB) (*modules.LoadData, error) {
+func Load(ctx context.Context, dbService *database.Service, accountID, roleID int64) (*modules.LoadData, error) {
+	return database.Query(ctx, dbService, database.AccountKey(accountID), 256, func(db *gorm.DB) (*modules.LoadData, error) {
 		return loadPlayerData(db, roleID)
 	})
 }

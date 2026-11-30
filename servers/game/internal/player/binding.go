@@ -30,15 +30,15 @@ func bindingFromContext(ctx context.Context) (playerBinding, error) {
 	return binding, nil
 }
 
-func (playerManager *PlayerManager) BindRemote(ctx context.Context, account int64, binding clusterlink.Binding, assignment placement.Assignment) (clusterlink.Binding, error) {
+func (playerManager *PlayerManager) BindRemote(ctx context.Context, accountID int64, binding clusterlink.Binding, assignment placement.Assignment) (clusterlink.Binding, error) {
 	playerManager.mu.Lock()
 	if playerManager.closing {
 		playerManager.mu.Unlock()
 		return clusterlink.Binding{}, ErrBusy
 	}
-	playerEntry := playerManager.onlinePlayersByAccount[account]
+	playerEntry := playerManager.onlinePlayersByAccount[accountID]
 	if playerEntry == nil {
-		previous, err := playerManager.bindLocked(account, binding, assignment)
+		previous, err := playerManager.bindLocked(accountID, binding, assignment)
 		playerManager.mu.Unlock()
 		return previous, err
 	}
@@ -51,10 +51,10 @@ func (playerManager *PlayerManager) BindRemote(ctx context.Context, account int6
 	out, err := playerEntry.loop.Call(ctx, playerEntry.loopKey, 512, func(context.Context, *Player) (any, error) {
 		playerManager.mu.Lock()
 		defer playerManager.mu.Unlock()
-		if playerManager.closing || playerManager.onlinePlayersByAccount[account] != playerEntry || playerEntry.leaving.Load() {
+		if playerManager.closing || playerManager.onlinePlayersByAccount[accountID] != playerEntry || playerEntry.leaving.Load() {
 			return nil, ErrBusy
 		}
-		return playerManager.bindLocked(account, binding, assignment)
+		return playerManager.bindLocked(accountID, binding, assignment)
 	})
 	if err != nil {
 		return clusterlink.Binding{}, err
@@ -63,8 +63,8 @@ func (playerManager *PlayerManager) BindRemote(ctx context.Context, account int6
 }
 
 // 业务请求校验连接与分配；已授权的本地管理调用只需遵守退出和停服状态。
-func (playerManager *PlayerManager) checkBindingLocked(account int64, expected *playerBinding) error {
-	current, bound := playerManager.bindingsByAccount[account]
+func (playerManager *PlayerManager) checkBindingLocked(accountID int64, expected *playerBinding) error {
+	current, bound := playerManager.bindingsByAccount[accountID]
 	if expected != nil {
 		if !bound || current.connection != expected.connection {
 			return access.ErrUnauthenticated
@@ -80,12 +80,12 @@ func (playerManager *PlayerManager) checkBindingLocked(account int64, expected *
 }
 
 // bindLocked 同时发布连接来源与业务身份，RPC超时不能使两份身份相互矛盾。
-func (playerManager *PlayerManager) bindLocked(account int64, binding clusterlink.Binding, assignment placement.Assignment) (clusterlink.Binding, error) {
-	current, bound := playerManager.bindingsByAccount[account]
+func (playerManager *PlayerManager) bindLocked(accountID int64, binding clusterlink.Binding, assignment placement.Assignment) (clusterlink.Binding, error) {
+	current, bound := playerManager.bindingsByAccount[accountID]
 	if current.retired {
 		return clusterlink.Binding{}, ErrBusy
 	}
-	if assignment.Scope != binding.Identity.UserID || binding.Identity.UserID != clusterlink.AccountUID(account) || (bound && current.assignment != assignment) {
+	if assignment.Scope != binding.Identity.UserID || binding.Identity.UserID != clusterlink.AccountUID(accountID) || (bound && current.assignment != assignment) {
 		return clusterlink.Binding{}, access.ErrForbidden
 	}
 	previous := current.connection
@@ -95,15 +95,15 @@ func (playerManager *PlayerManager) bindLocked(account int64, binding clusterlin
 	if previous.Gateway == binding.Gateway && previous.Identity.Generation > binding.Identity.Generation {
 		return clusterlink.Binding{}, access.ErrUnauthenticated
 	}
-	playerManager.bindingsByAccount[account] = playerBinding{connection: binding, assignment: assignment}
+	playerManager.bindingsByAccount[accountID] = playerBinding{connection: binding, assignment: assignment}
 	return previous, nil
 }
 
 // RequestOwner 先核对请求来自当前连接。玩家退出期间，只有当前连接会收到繁忙。
-func (playerManager *PlayerManager) RequestOwner(account int64, binding clusterlink.Binding) (placement.Assignment, error) {
+func (playerManager *PlayerManager) RequestOwner(accountID int64, binding clusterlink.Binding) (placement.Assignment, error) {
 	playerManager.mu.RLock()
 	defer playerManager.mu.RUnlock()
-	current, bound := playerManager.bindingsByAccount[account]
+	current, bound := playerManager.bindingsByAccount[accountID]
 	if !bound || current.connection != binding {
 		return placement.Assignment{}, access.ErrUnauthenticated
 	}
@@ -115,10 +115,10 @@ func (playerManager *PlayerManager) RequestOwner(account int64, binding clusterl
 
 // RetireBinding 在同一把锁下核对归属、连接并关闭玩家准入，防止中途换绑。
 // expected 仅在停服时传 nil，表示关闭该分配当时的连接。没有绑定时返回 false。
-func (playerManager *PlayerManager) RetireBinding(account int64, assignment placement.Assignment, expected *clusterlink.Binding) (clusterlink.Binding, bool, error) {
+func (playerManager *PlayerManager) RetireBinding(accountID int64, assignment placement.Assignment, expected *clusterlink.Binding) (clusterlink.Binding, bool, error) {
 	playerManager.mu.Lock()
 	defer playerManager.mu.Unlock()
-	current, bound := playerManager.bindingsByAccount[account]
+	current, bound := playerManager.bindingsByAccount[accountID]
 	if expected == nil && !playerManager.closing {
 		return clusterlink.Binding{}, bound, access.ErrForbidden
 	}
@@ -132,31 +132,31 @@ func (playerManager *PlayerManager) RetireBinding(account int64, assignment plac
 		return clusterlink.Binding{}, true, access.ErrUnauthenticated
 	}
 	current.retired = true
-	playerManager.bindingsByAccount[account] = current
-	if entry := playerManager.onlinePlayersByAccount[account]; entry != nil {
+	playerManager.bindingsByAccount[accountID] = current
+	if entry := playerManager.onlinePlayersByAccount[accountID]; entry != nil {
 		entry.retainUntilRelease = true
 	}
 	return current.connection, true, nil
 }
 
-func (playerManager *PlayerManager) HasBinding(account int64) bool {
+func (playerManager *PlayerManager) HasBinding(accountID int64) bool {
 	playerManager.mu.RLock()
 	defer playerManager.mu.RUnlock()
-	_, ok := playerManager.bindingsByAccount[account]
+	_, ok := playerManager.bindingsByAccount[accountID]
 	return ok
 }
 
 // ForgetRemote 只在原归属已解除后调用，清理原绑定及已经停止的玩家条目。
-func (playerManager *PlayerManager) ForgetRemote(account int64, binding clusterlink.Binding, assignment placement.Assignment) {
+func (playerManager *PlayerManager) ForgetRemote(accountID int64, binding clusterlink.Binding, assignment placement.Assignment) {
 	playerManager.mu.Lock()
 	defer playerManager.mu.Unlock()
-	if current, bound := playerManager.bindingsByAccount[account]; bound && current.retired && current.connection == binding && current.assignment == assignment {
-		delete(playerManager.bindingsByAccount, account)
-		playerEntry := playerManager.onlinePlayersByAccount[account]
+	if current, bound := playerManager.bindingsByAccount[accountID]; bound && current.retired && current.connection == binding && current.assignment == assignment {
+		delete(playerManager.bindingsByAccount, accountID)
+		playerEntry := playerManager.onlinePlayersByAccount[accountID]
 		if playerEntry != nil && playerEntry.retainUntilRelease {
 			select {
 			case <-playerEntry.closed:
-				delete(playerManager.onlinePlayersByAccount, account)
+				delete(playerManager.onlinePlayersByAccount, accountID)
 			default:
 			}
 		}

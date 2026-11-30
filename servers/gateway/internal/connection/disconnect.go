@@ -47,9 +47,9 @@ func (connectionManager *Manager) OnDisconnected(id access.Identity) {
 	}
 }
 
-func (connectionManager *Manager) disconnectQueueFor(userID string) *persistence.Queue {
+func (connectionManager *Manager) disconnectQueueFor(accountUID string) *persistence.Queue {
 	hash := fnv.New64a()
-	_, _ = hash.Write([]byte(userID))
+	_, _ = hash.Write([]byte(accountUID))
 	return connectionManager.disconnectQueues[hash.Sum64()%uint64(len(connectionManager.disconnectQueues))]
 }
 

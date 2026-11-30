@@ -50,8 +50,8 @@ func (connectionManager *Manager) CreateRole(ctx context.Context, req *pb.Create
 		if err := connectionManager.directory(ctx, client, clusterlink.Admit, &pb.EnterReq{Zone: req.Zone}, new(pb.ListRolesRep)); err != nil {
 			return err
 		}
-		accountID := client.binding.Identity.UserID
-		assigned, found, err := connectionManager.GameOwnerRegistry.Lookup(ctx, accountID)
+		accountUID := client.binding.Identity.UserID
+		assigned, found, err := connectionManager.GameOwnerRegistry.Lookup(ctx, accountUID)
 		if err != nil {
 			return err
 		}
@@ -65,7 +65,7 @@ func (connectionManager *Manager) CreateRole(ctx context.Context, req *pb.Create
 				return errors.New("no game server")
 			}
 			hash := fnv.New64a()
-			_, _ = hash.Write([]byte(accountID))
+			_, _ = hash.Write([]byte(accountUID))
 			target = ids[hash.Sum64()%uint64(len(ids))]
 		}
 		// 超时直接交给调用方，不重试创建；下一次普通角色列表会读取已提交的数据。

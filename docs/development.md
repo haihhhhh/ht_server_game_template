@@ -32,6 +32,12 @@ flowchart LR
 
 NATS 把内部 RPC 发往节点，etcd 提供节点发现和归属记录，业务状态由对应进程持有并写入数据库。配置服务地址和用户凭据见 [NATS 配置](nats.md)。
 
+## 账号 ID 的两种写法
+
+业务代码用 `accountID int64` 表示数据库的 `Account.ID`。Pitaya 绑定和节点归属查询用 `accountUID string` 表示同一账号的十进制文本，例如账号 `123456` 对应 `"123456"`。模板里的 `access.Identity.UserID` 保存的就是这个字符串。
+
+登录时用 `clusterlink.AccountUID(accountID)` 得到绑定值；从绑定进入需要数字主键的业务代码时，用 `clusterlink.ParseAccountID(accountUID)` 转回并处理错误。[账号 ID 转换](../common/clusterlink/account_id.go)
+
 ## 给背包加一条普通请求
 
 1. 在协议源 `game.proto` 定义请求和响应，把它们加入消息目录，在 `Player` 服务中声明 RPC。响应只返回此次操作相关的当前值。[协议约定](protocol-replies.md)

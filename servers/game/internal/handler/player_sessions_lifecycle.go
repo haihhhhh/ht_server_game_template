@@ -26,30 +26,30 @@ func (playerSessionRPC *PlayerSessionRPC) closeSessions(ctx context.Context) err
 	playerSessionRPC.mu.Lock()
 	playerSessionRPC.closing = true
 	entries := make(map[int64]*owned, len(playerSessionRPC.users))
-	for account, entry := range playerSessionRPC.users {
-		entries[account] = entry
+	for accountID, entry := range playerSessionRPC.users {
+		entries[accountID] = entry
 	}
 	playerSessionRPC.mu.Unlock()
 
 	var failures []error
 	var waiting []*owned
-	for account, entry := range entries {
+	for accountID, entry := range entries {
 		// host 已停止准入并排空 RPC，不持有管理器锁等待玩家退出。
 		entry.mu.Lock()
 		if entry.assignment.AllocationID == "" && entry.exitDone == nil {
 			// 预留位置尚未认领任何归属；不能用停服时查到的记录代替本次分配。
-			playerSessionRPC.discardReservation(account, entry)
+			playerSessionRPC.discardReservation(accountID, entry)
 			entry.mu.Unlock()
 			continue
 		}
 		if !entry.retired {
-			binding, bound, err := playerSessionRPC.PlayerManager.RetireBinding(account, entry.assignment, nil)
+			binding, bound, err := playerSessionRPC.PlayerManager.RetireBinding(accountID, entry.assignment, nil)
 			if err != nil {
 				entry.mu.Unlock()
-				failures = append(failures, fmt.Errorf("账号 %d 的退出归属不匹配: %w", account, err))
+				failures = append(failures, fmt.Errorf("账号 %d 的退出归属不匹配: %w", accountID, err))
 				continue
 			}
-			playerSessionRPC.startExit(context.Background(), account, entry, entry.assignment, binding, bound)
+			playerSessionRPC.startExit(context.Background(), accountID, entry, entry.assignment, binding, bound)
 		}
 		waiting = append(waiting, entry)
 		entry.mu.Unlock()

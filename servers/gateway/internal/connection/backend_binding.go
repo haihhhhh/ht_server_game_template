@@ -26,13 +26,13 @@ type backendTarget struct {
 
 // attachAccount 找到或分配账号负责人，记录 account 确认的新绑定和登录次序。
 func (connectionManager *Manager) attachAccount(ctx context.Context, client *connection) (clusterlink.Binding, error) {
-	accountID := client.binding.Identity.UserID
-	assignment, found, err := connectionManager.AccountOwnerRegistry.Lookup(ctx, accountID)
+	accountUID := client.binding.Identity.UserID
+	assignment, found, err := connectionManager.AccountOwnerRegistry.Lookup(ctx, accountUID)
 	if err != nil {
 		return clusterlink.Binding{}, err
 	}
 	if !found {
-		assignment, err = clusterlink.SelectCandidate(connectionManager.App, "account", accountID)
+		assignment, err = clusterlink.SelectCandidate(connectionManager.App, "account", accountUID)
 		if err != nil {
 			return clusterlink.Binding{}, err
 		}
@@ -68,8 +68,8 @@ func (connectionManager *Manager) attachGame(ctx context.Context, client *connec
 	if game.pending.assignment.AllocationID != "" {
 		return clusterlink.Binding{}, errors.New("login result unconfirmed; reconnect required")
 	}
-	accountID := client.binding.Identity.UserID
-	assigned, found, err := connectionManager.GameOwnerRegistry.Lookup(ctx, accountID)
+	accountUID := client.binding.Identity.UserID
+	assigned, found, err := connectionManager.GameOwnerRegistry.Lookup(ctx, accountUID)
 	if err != nil {
 		return clusterlink.Binding{}, err
 	}
@@ -86,7 +86,7 @@ func (connectionManager *Manager) attachGame(ctx context.Context, client *connec
 		if !enteringRole {
 			return clusterlink.Binding{}, nil
 		}
-		assigned, err = clusterlink.SelectCandidate(connectionManager.App, "game", accountID)
+		assigned, err = clusterlink.SelectCandidate(connectionManager.App, "game", accountUID)
 		if err != nil {
 			return clusterlink.Binding{}, err
 		}

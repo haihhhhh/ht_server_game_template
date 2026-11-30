@@ -69,22 +69,22 @@ func (playerManager *PlayerManager) Init(context.Context) error {
 }
 
 // 执行时再检查一次，等待中的请求可能遇到换连接或退出。Enter 自身可以在加载中执行。
-func (playerManager *PlayerManager) checkQueued(account int64, binding *playerBinding, playerEntry *onlinePlayerEntry) error {
+func (playerManager *PlayerManager) checkQueued(accountID int64, binding *playerBinding, playerEntry *onlinePlayerEntry) error {
 	playerManager.mu.RLock()
 	defer playerManager.mu.RUnlock()
-	if err := playerManager.checkBindingLocked(account, binding); err != nil {
+	if err := playerManager.checkBindingLocked(accountID, binding); err != nil {
 		return err
 	}
-	if playerManager.onlinePlayersByAccount[account] != playerEntry || playerEntry.leaving.Load() || (binding == nil && playerEntry.loading) {
+	if playerManager.onlinePlayersByAccount[accountID] != playerEntry || playerEntry.leaving.Load() || (binding == nil && playerEntry.loading) {
 		return ErrBusy
 	}
 	return nil
 }
 
-func (playerManager *PlayerManager) newOnlinePlayerEntry(account int64) (*onlinePlayerEntry, error) {
+func (playerManager *PlayerManager) newOnlinePlayerEntry(accountID int64) (*onlinePlayerEntry, error) {
 	playerEntry := &onlinePlayerEntry{
 		state:   &Player{},
-		loopKey: clusterlink.AccountUID(account),
+		loopKey: clusterlink.AccountUID(accountID),
 		loading: true,
 		closed:  make(chan struct{}),
 	}
@@ -104,44 +104,44 @@ func (playerManager *PlayerManager) newOnlinePlayerEntry(account int64) (*online
 	return playerEntry, err
 }
 
-func (playerManager *PlayerManager) Enter(ctx context.Context, account int64, req *pb.EnterReq) (*pb.PlayerState, error) {
+func (playerManager *PlayerManager) Enter(ctx context.Context, accountID int64, req *pb.EnterReq) (*pb.PlayerState, error) {
 	binding, err := bindingFromContext(ctx)
 	if err != nil {
 		return nil, err
 	}
 	zone, roleID := req.Zone, req.RoleId
 	playerManager.mu.Lock()
-	if err = playerManager.checkBindingLocked(account, &binding); err != nil {
+	if err = playerManager.checkBindingLocked(accountID, &binding); err != nil {
 		playerManager.mu.Unlock()
 		return nil, err
 	}
-	playerEntry := playerManager.onlinePlayersByAccount[account]
+	playerEntry := playerManager.onlinePlayersByAccount[accountID]
 	fresh := playerEntry == nil
 	if fresh {
 		if len(playerManager.onlinePlayersByAccount) >= playerManager.MaxPlayers {
 			playerManager.mu.Unlock()
 			return nil, ErrBusy
 		}
-		playerEntry, err = playerManager.newOnlinePlayerEntry(account)
+		playerEntry, err = playerManager.newOnlinePlayerEntry(accountID)
 		if err != nil {
 			playerManager.mu.Unlock()
 			return nil, err
 		}
-		playerManager.onlinePlayersByAccount[account] = playerEntry
+		playerManager.onlinePlayersByAccount[accountID] = playerEntry
 	} else if playerEntry.loading || playerEntry.leaving.Load() {
 		playerManager.mu.Unlock()
 		return nil, ErrBusy
 	}
 	playerManager.mu.Unlock()
 	out, err := playerEntry.loop.Call(ctx, playerEntry.loopKey, int64(len(zone))+256, func(task context.Context, onlinePlayer *Player) (any, error) {
-		if checkErr := playerManager.checkQueued(account, &binding, playerEntry); checkErr != nil {
+		if checkErr := playerManager.checkQueued(accountID, &binding, playerEntry); checkErr != nil {
 			return nil, checkErr
 		}
 		if !onlinePlayer.ready {
-			if loadErr := playerManager.load(task, account, zone, roleID, onlinePlayer); loadErr != nil {
+			if loadErr := playerManager.load(task, accountID, zone, roleID, onlinePlayer); loadErr != nil {
 				return nil, loadErr
 			}
-			if checkErr := playerManager.checkQueued(account, &binding, playerEntry); checkErr != nil {
+			if checkErr := playerManager.checkQueued(accountID, &binding, playerEntry); checkErr != nil {
 				return nil, checkErr
 			}
 		} else if refreshErr := onlinePlayer.components.RefreshConfig(); refreshErr != nil {
@@ -155,7 +155,7 @@ func (playerManager *PlayerManager) Enter(ctx context.Context, account int64, re
 	if err != nil {
 		// 首次进入失败时保持加载中，直到退出流程关闭准入。
 		if fresh || errors.Is(err, execution.ErrFaulted) {
-			playerManager.release(account, playerEntry)
+			playerManager.release(accountID, playerEntry)
 		}
 		return nil, err
 	}
@@ -168,14 +168,14 @@ func (playerManager *PlayerManager) Enter(ctx context.Context, account int64, re
 }
 
 // Leave 由已核对绑定的会话退出任务调用，也供正常停服复用；不依赖 RPC 身份的有效期。
-func (playerManager *PlayerManager) Leave(ctx context.Context, account int64, binding clusterlink.Binding) (bool, error) {
+func (playerManager *PlayerManager) Leave(ctx context.Context, accountID int64, binding clusterlink.Binding) (bool, error) {
 	playerManager.mu.Lock()
-	current, bound := playerManager.bindingsByAccount[account]
+	current, bound := playerManager.bindingsByAccount[accountID]
 	if !bound || current.connection != binding {
 		playerManager.mu.Unlock()
 		return false, access.ErrUnauthenticated
 	}
-	playerEntry := playerManager.onlinePlayersByAccount[account]
+	playerEntry := playerManager.onlinePlayersByAccount[accountID]
 	if playerEntry != nil {
 		playerEntry.retainUntilRelease = true
 	}
@@ -183,7 +183,7 @@ func (playerManager *PlayerManager) Leave(ctx context.Context, account int64, bi
 	if playerEntry == nil {
 		return true, nil
 	}
-	playerManager.release(account, playerEntry)
+	playerManager.release(accountID, playerEntry)
 	select {
 	case <-playerEntry.closed:
 		return playerEntry.saved, nil
@@ -194,7 +194,7 @@ func (playerManager *PlayerManager) Leave(ctx context.Context, account int64, bi
 
 // release 先关闭准入并等循环结束，最后保存不受网络请求取消影响。
 // 不在循环内调用等待自身退出；每个有容量限制的玩家最多启动一个退出等待者。
-func (playerManager *PlayerManager) release(account int64, playerEntry *onlinePlayerEntry) {
+func (playerManager *PlayerManager) release(accountID int64, playerEntry *onlinePlayerEntry) {
 	playerManager.mu.Lock()
 	if playerEntry.leaving.Load() {
 		playerManager.mu.Unlock()
@@ -214,8 +214,8 @@ func (playerManager *PlayerManager) release(account int64, playerEntry *onlinePl
 		// 循环已停止，始终唤醒等待者；正常下线条目保留到会话层确认归属释放。
 		defer func() {
 			playerManager.mu.Lock()
-			if !playerEntry.retainUntilRelease && playerManager.onlinePlayersByAccount[account] == playerEntry {
-				delete(playerManager.onlinePlayersByAccount, account)
+			if !playerEntry.retainUntilRelease && playerManager.onlinePlayersByAccount[accountID] == playerEntry {
+				delete(playerManager.onlinePlayersByAccount, accountID)
 			}
 			playerManager.mu.Unlock()
 			close(playerEntry.closed)
@@ -230,7 +230,7 @@ func (playerManager *PlayerManager) release(account int64, playerEntry *onlinePl
 		defer cancel()
 		err = database.WaitForSave(waitCtx, playerEntry.state.saver.LastSubmitted, err)
 		if err != nil {
-			logger := slog.With("component", "player", "stage", "leave", "account_id", account)
+			logger := slog.With("component", "player", "stage", "leave", "account_id", accountID)
 			if playerEntry.state.ready && playerEntry.state.profile != nil {
 				logger = logger.With("role_id", playerEntry.state.profile.Role().ID)
 			}
@@ -244,12 +244,12 @@ func (playerManager *PlayerManager) Close() error {
 	playerManager.mu.Lock()
 	playerManager.closing = true
 	list := make(map[int64]*onlinePlayerEntry, len(playerManager.onlinePlayersByAccount))
-	for key, playerEntry := range playerManager.onlinePlayersByAccount {
-		list[key] = playerEntry
+	for accountID, playerEntry := range playerManager.onlinePlayersByAccount {
+		list[accountID] = playerEntry
 	}
 	playerManager.mu.Unlock()
-	for key, playerEntry := range list {
-		playerManager.release(key, playerEntry)
+	for accountID, playerEntry := range list {
+		playerManager.release(accountID, playerEntry)
 	}
 	timer := time.NewTimer(5 * time.Second)
 	defer timer.Stop()

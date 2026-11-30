@@ -102,10 +102,10 @@ func (accountManager *AccountManager) slot(accountID int64, assignment placement
 	return accountEntry, true, nil
 }
 
-func (accountManager *AccountManager) current(id int64) (*accountSlot, error) {
+func (accountManager *AccountManager) current(accountID int64) (*accountSlot, error) {
 	accountManager.mu.Lock()
 	defer accountManager.mu.Unlock()
-	accountEntry := accountManager.users[id]
+	accountEntry := accountManager.users[accountID]
 	if accountManager.closing || accountEntry == nil || accountEntry.loading || accountEntry.leaving {
 		return nil, ErrBusy
 	}
@@ -221,11 +221,11 @@ func (accountManager *AccountManager) Attach(ctx context.Context, assignment pla
 }
 
 // Call 不要求客户端 Session，管理入口可以在自己的鉴权完成后复用。
-func (accountManager *AccountManager) Call(ctx context.Context, id int64, bytes int64, fn func(context.Context, *Account) (any, error)) (any, error) {
+func (accountManager *AccountManager) Call(ctx context.Context, accountID int64, bytes int64, fn func(context.Context, *Account) (any, error)) (any, error) {
 	if fn == nil {
 		return nil, errors.New("account: operation required")
 	}
-	accountEntry, err := accountManager.current(id)
+	accountEntry, err := accountManager.current(accountID)
 	if err != nil {
 		return nil, err
 	}
@@ -235,12 +235,12 @@ func (accountManager *AccountManager) Call(ctx context.Context, id int64, bytes 
 }
 
 func (accountManager *AccountManager) Disconnect(ctx context.Context, allocation string, binding clusterlink.Binding) error {
-	id, err := clusterlink.ParseAccountID(binding.Identity.UserID)
+	accountID, err := clusterlink.ParseAccountID(binding.Identity.UserID)
 	if err != nil {
 		return err
 	}
 	accountManager.mu.Lock()
-	accountEntry := accountManager.users[id]
+	accountEntry := accountManager.users[accountID]
 	accountManager.mu.Unlock()
 	if accountEntry == nil || accountEntry.assignment.AllocationID != allocation {
 		// 容量拒绝或旧分配已经释放，这次通知不需要创建对象，也不碰其他分配。
@@ -261,7 +261,7 @@ func (accountManager *AccountManager) Disconnect(ctx context.Context, allocation
 			accountEntry.op.Unlock()
 			return err
 		}
-		accountManager.release(id, accountEntry)
+		accountManager.release(accountID, accountEntry)
 	}
 	accountEntry.op.Unlock()
 	select {
@@ -277,9 +277,9 @@ func (accountManager *AccountManager) save(onlineAccount *Account) error {
 	if onlineAccount.data.ID <= 0 || onlineAccount.data.Status == onlineAccount.submittedStatus {
 		return nil
 	}
-	id, status := onlineAccount.data.ID, onlineAccount.data.Status
-	done, err := accountManager.DB.Submit(context.Background(), database.AccountKey(id), 128, func(db *gorm.DB) error {
-		return db.Model(&model.Account{}).Where("id = ?", id).Update("status", status).Error
+	accountID, status := onlineAccount.data.ID, onlineAccount.data.Status
+	done, err := accountManager.DB.Submit(context.Background(), database.AccountKey(accountID), 128, func(db *gorm.DB) error {
+		return db.Model(&model.Account{}).Where("id = ?", accountID).Update("status", status).Error
 	})
 	if err == nil {
 		onlineAccount.submittedStatus = status
@@ -294,12 +294,12 @@ func (accountManager *AccountManager) Close() error {
 	accountManager.mu.Lock()
 	accountManager.closing = true
 	list := make(map[int64]*accountSlot, len(accountManager.users))
-	for id, accountEntry := range accountManager.users {
-		list[id] = accountEntry
+	for accountID, accountEntry := range accountManager.users {
+		list[accountID] = accountEntry
 	}
 	accountManager.mu.Unlock()
-	for id, accountEntry := range list {
-		accountManager.release(id, accountEntry)
+	for accountID, accountEntry := range list {
+		accountManager.release(accountID, accountEntry)
 	}
 	timer := time.NewTimer(5 * time.Second)
 	defer timer.Stop()
