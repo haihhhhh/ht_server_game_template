@@ -22,7 +22,7 @@ type Account struct {
 
 func (accountHandler *Account) ListZones(ctx context.Context, req *pb.ListZonesReq) (*pb.ListZonesRep, error) {
 	return app.Call(ctx, accountHandler.App, "Account.ListZones", true, req, func(ctx context.Context, req *pb.ListZonesReq) (*pb.ListZonesRep, error) {
-		return accountHandler.ConnectionManager.ListZones(ctx, req)
+		return accountHandler.ConnectionManager.ListZonesWithRoles(ctx, req)
 	})
 }
 

@@ -5,8 +5,7 @@
 | 接口 | 请求 | 成功响应 |
 | --- | --- | --- |
 | Account.Login | LoginReq | LoginRep，内部账号编号 |
-| Account.ListZones | ListZonesReq | ListZonesRep，逻辑区目录 |
-| Roles.List | ListRolesReq | ListRolesRep，指定区的角色列表 |
+| Account.ListZones | ListZonesReq（空请求） | ListZonesRep，每个逻辑区都附带当前账号在该区的角色列表，无角色时列表为空。 |
 | Roles.Create | CreateRoleReq | CreateRoleRep，本次创建的角色 |
 | Player.Enter | EnterReq | EnterRep，角色的完整客户端状态 |
 | Player.Current | CurrentReq | CurrentRep，显式请求的完整客户端状态 |

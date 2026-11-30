@@ -158,13 +158,11 @@ func run() error {
 		return err
 	}
 	for _, z := range zones.Zones {
-		fmt.Printf("逻辑区：%s %s，开放：%t\n", z.Id, z.Name, z.Open)
+		fmt.Printf("逻辑区：%s %s，开放：%t，角色数量：%d\n", z.Id, z.Name, z.Open, len(z.Roles))
+		for _, role := range z.Roles {
+			fmt.Printf("  角色：%d %s（%s）\n", role.Id, role.Name, role.Status)
+		}
 	}
-	list := new(pb.ListRolesRep)
-	if err = call(&pb.ListRolesReq{Zone: *zone}, list); err != nil {
-		return err
-	}
-	fmt.Println("角色数量：", len(list.Roles))
 	if *directoryOnly {
 		return nil
 	}

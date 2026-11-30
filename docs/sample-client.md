@@ -10,7 +10,7 @@ go run ./cmd/client -channel-id 1 -username alice -directory-only
 
 | 使用场景 | 命令 | 实际操作 |
 | --- | --- | --- |
-| 只查看目录 | `bin\client.exe -channel-id 1 -username alice -directory-only` | 登录，列出逻辑区和所选区的角色，关闭连接。不会调用 Enter 或创建角色。 |
+| 只查看目录 | `bin\client.exe -channel-id 1 -username alice -directory-only` | 登录后用一次区服查询列出每个逻辑区以及本账号在该区的角色，然后关闭连接。 |
 | 正常进入并离开 | `bin\client.exe -channel-id 1 -username alice` | 登录并查目录，进入角色，将偏好改为 `sample-setting`，发送 Leave 并打印保存确认。无角色时可在进入该区时自动建角。 |
 | 使用经验道具 | `bin\client.exe -channel-id 1 -username alice -use-exp-item 1` | 在进入后使用一个初始经验道具，打印剩余数量、经验和等级。重复运行会继续消耗当前角色已有的道具。 |
 | 挑战 Boss | `bin\client.exe -channel-id 1 -username alice -boss` | 需要 world 在线。进入后挑战一次，打印 Boss 剩余血量和玩家剩余次数。 |

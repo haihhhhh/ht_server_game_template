@@ -9,7 +9,7 @@
 
 ## 正常停服和升级
 
-本次登录变更涉及 gateway 和 account 共用的 `account.Accounts.HandleSessionCommand`，game 向 gateway 的定向推送使用 `gateway.Connections.Push`。升级时将三个服务作为同一版本切换。
+本次登录变更涉及 gateway 和 account 共用的 `account.Accounts.HandleSessionCommand`，game 向 gateway 的定向推送使用 `gateway.Connections.Push`。升级时将三个服务作为同一版本切换。仍调用 `Roles.List` 的客户端须改用 `Account.ListZones`。
 
 先从部署入口停止接纳新用户，让已连接的客户端离开角色并断开，保留 gateway、account、game 和涉及的 world 运行，以便完成已有请求、保存和下线通知。观察日志及待执行数据库任务，再从各进程的本机控制台输入 `stop`。先收尾网关，再停依赖的业务服务，最后停止基础服务。
 

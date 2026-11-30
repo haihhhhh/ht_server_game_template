@@ -36,7 +36,7 @@ func (action Action) newRequest() (proto.Message, error) {
 		request = new(pb.EnterReq)
 	case Current, CheckAccountBinding:
 		request = new(pb.CurrentReq)
-	case ListZones:
+	case ListZonesWithRoles:
 		request = new(pb.ListZonesReq)
 	case Leave:
 		request = new(pb.LeaveReq)

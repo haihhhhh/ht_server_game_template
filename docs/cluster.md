@@ -25,7 +25,11 @@ sequenceDiagram
     G->>A: 复核本次连接
     G->>G: 处理旧连接并开放业务
     G-->>C: LoginRep
-    C->>G: 查区、列角色，然后请求 Enter
+    C->>G: ListZones，查询区服与自己的角色
+    G->>A: 按账号一次查询角色，按配置的区服汇总
+    A-->>G: 按区服分好的目录
+    G-->>C: ListZonesRep
+    C->>G: 请求 Enter
     G->>A: 校验区服和角色准入
     G->>E: 按账号 ID 查 game-owners
     Note over G: 无归属时，从已发现的 game 节点中选候选
@@ -39,7 +43,7 @@ sequenceDiagram
 
 ## 选角与归属
 
-查询角色目录会读 MySQL，返回已保存的角色摘要。显式创建角色由 gateway 先向 account 检查准入，再定向调用 `game.Creation.Create` 的创建事务。仅创建不会建立在线 Player 或登记玩家归属。若 RPC 超时，刷新角色列表确认实际结果，事务可能已经提交。
+选服页可用一次 `Account.ListZones` 请求取得各区和自己的角色。显式创建角色由 gateway 先向 account 检查准入，再定向调用 `game.Creation.Create` 的创建事务。仅创建不会建立在线 Player 或登记玩家归属。若 RPC 超时，刷新角色列表确认实际结果，事务可能已经提交。
 
 首次分配时，由调用方选候选节点，接收方有容量才尝试登记。若另一节点已先登记，且候选明确回复自己没有执行绑定，网关最多再定向调用该负责人一次。已有归属继续指向原节点；新增 game 只参与今后的首次分配。节点暂时不可达时不会自动改派。
 

@@ -15,7 +15,7 @@ const (
 	AttackBoss          Action = "attack-boss"
 	UseExpItem          Action = "use-exp-item"
 	CheckAccountBinding Action = "check"
-	ListZones           Action = "zones"
+	ListZonesWithRoles  Action = "zones"
 	ListRolesInZone     Action = "roles"
 	CheckGameEntry      Action = "admit"
 )
@@ -31,7 +31,7 @@ func (a Action) IsGame() bool {
 
 func (a Action) IsAccountSessionCommand() bool {
 	switch a {
-	case CheckAccountBinding, ListZones, ListRolesInZone, CheckGameEntry:
+	case CheckAccountBinding, ListZonesWithRoles, ListRolesInZone, CheckGameEntry:
 		return true
 	default:
 		return false

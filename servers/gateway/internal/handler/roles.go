@@ -9,17 +9,11 @@ import (
 	"github.com/topfreegames/pitaya/v2/component"
 )
 
-// Roles 客户端角色列表和创建入口；实际查询或创建交给后端服务。
+// Roles 接收客户端的显式建角请求。
 type Roles struct {
 	component.Base
 	App               *app.App
 	ConnectionManager *connection.Manager
-}
-
-func (rolesHandler *Roles) List(ctx context.Context, req *pb.ListRolesReq) (*pb.ListRolesRep, error) {
-	return app.Call(ctx, rolesHandler.App, "Roles.List", true, req, func(ctx context.Context, req *pb.ListRolesReq) (*pb.ListRolesRep, error) {
-		return rolesHandler.ConnectionManager.ListRolesInZone(ctx, &pb.EnterReq{Zone: req.Zone})
-	})
 }
 
 func (rolesHandler *Roles) Create(ctx context.Context, req *pb.CreateRoleReq) (*pb.CreateRoleRep, error) {

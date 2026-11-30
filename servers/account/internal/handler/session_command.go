@@ -51,16 +51,11 @@ func (accountsHandler *AccountSessionRPC) HandleSessionCommand(ctx context.Conte
 		case clusterlink.CheckAccountBinding:
 			// 登录末尾只确认绑定，上面已在账号循环内核对，可以直接回复。
 			return clusterlink.EncodeReply(&pb.ListRolesRep{})
-		case clusterlink.ListZones:
-			out := &pb.ListZonesRep{}
-			for _, zone := range accountsHandler.RoleService.Zones {
-				out.Zones = append(out.Zones, &pb.ZoneInfo{
-					Id:   zone.ID,
-					Name: zone.Name,
-					Open: zone.Open,
-				})
+		case clusterlink.ListZonesWithRoles:
+			result, err = accountsHandler.listZonesWithRoles(ctx, accountID)
+			if err != nil {
+				return nil, err
 			}
-			result = out
 		case clusterlink.ListRolesInZone, clusterlink.CheckGameEntry:
 			req := request.(*pb.EnterReq)
 			if err = accountsHandler.RoleService.CheckZone(req.Zone, command.Action == clusterlink.CheckGameEntry); err != nil {
@@ -92,4 +87,26 @@ func (accountsHandler *AccountSessionRPC) HandleSessionCommand(ctx context.Conte
 
 func roleInfo(role *model.Role) *pb.RoleInfo {
 	return &pb.RoleInfo{Id: role.ID, Zone: role.Zone, Name: role.Name, Status: role.Status}
+}
+
+func (accountsHandler *AccountSessionRPC) listZonesWithRoles(ctx context.Context, accountID int64) (*pb.ListZonesRep, error) {
+	roles, err := accountsHandler.RoleService.RolesInConfiguredZones(ctx, accountID)
+	if err != nil {
+		return nil, err
+	}
+	rolesByZone := make(map[string][]*pb.RoleInfo)
+	for i := range roles {
+		role := &roles[i]
+		rolesByZone[role.Zone] = append(rolesByZone[role.Zone], roleInfo(role))
+	}
+	out := new(pb.ListZonesRep)
+	for _, zone := range accountsHandler.RoleService.Zones {
+		out.Zones = append(out.Zones, &pb.ZoneInfo{
+			Id:    zone.ID,
+			Name:  zone.Name,
+			Open:  zone.Open,
+			Roles: rolesByZone[zone.ID],
+		})
+	}
+	return out, nil
 }

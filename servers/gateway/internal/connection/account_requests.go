@@ -12,18 +12,10 @@ import (
 	pb "github.com/haihhhhh/ht_server_game_template/common/protocol/generated"
 )
 
-func (connectionManager *Manager) ListZones(ctx context.Context, req *pb.ListZonesReq) (*pb.ListZonesRep, error) {
+func (connectionManager *Manager) ListZonesWithRoles(ctx context.Context, req *pb.ListZonesReq) (*pb.ListZonesRep, error) {
 	reply := new(pb.ListZonesRep)
 	err := connectionManager.withReadyConnection(ctx, func(client *connection) error {
-		return connectionManager.callBoundAccount(ctx, client, clusterlink.ListZones, req, reply)
-	})
-	return reply, err
-}
-
-func (connectionManager *Manager) ListRolesInZone(ctx context.Context, req *pb.EnterReq) (*pb.ListRolesRep, error) {
-	reply := new(pb.ListRolesRep)
-	err := connectionManager.withReadyConnection(ctx, func(client *connection) error {
-		return connectionManager.callBoundAccount(ctx, client, clusterlink.ListRolesInZone, req, reply)
+		return connectionManager.callBoundAccount(ctx, client, clusterlink.ListZonesWithRoles, req, reply)
 	})
 	return reply, err
 }

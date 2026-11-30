@@ -52,3 +52,27 @@ func (roleService *Service) ListRolesInZone(ctx context.Context, accountID int64
 	}
 	return values, nil
 }
+
+// RolesInConfiguredZones 一次读取选服页所需的角色摘要，每个区沿用角色列表的显示顺序。
+func (roleService *Service) RolesInConfiguredZones(ctx context.Context, accountID int64) ([]model.Role, error) {
+	if accountID <= 0 {
+		return nil, access.ErrForbidden
+	}
+	zoneIDs := make([]string, 0, len(roleService.Zones))
+	for _, zone := range roleService.Zones {
+		zoneIDs = append(zoneIDs, zone.ID)
+	}
+	limit := len(zoneIDs) * MaxRolesPerZone
+	return database.Query(ctx, roleService.DB, database.AccountKey(accountID), 256, func(db *gorm.DB) ([]model.Role, error) {
+		var roles []model.Role
+		err := db.Select("id", "zone", "name", "status").Where("account_id = ? AND zone IN ?", accountID, zoneIDs).
+			Order("created_at,id").Limit(limit + 1).Find(&roles).Error
+		if err != nil {
+			return nil, err
+		}
+		if len(roles) > limit {
+			return nil, access.ErrForbidden
+		}
+		return roles, nil
+	})
+}
