@@ -9,59 +9,9 @@ import (
 	"github.com/golang/protobuf/proto"
 	"github.com/golang/protobuf/ptypes/wrappers"
 	"github.com/haihhhhh/ht_server_frame/access"
-	"github.com/haihhhhh/ht_server_frame/placement"
 	"github.com/haihhhhh/ht_server_game_template/common/clusterlink"
 	pb "github.com/haihhhhh/ht_server_game_template/common/protocol/generated"
-	perror "github.com/topfreegames/pitaya/v2/errors"
 )
-
-func (connectionManager *Manager) attachGame(ctx context.Context, client *connection, enteringRole bool) (clusterlink.Binding, error) {
-	if _, err := access.FromContext(ctx); err != nil {
-		return clusterlink.Binding{}, err
-	}
-	game := &client.slot.game
-	alreadyBound := game.confirmed.binding == client.binding
-	if alreadyBound && !enteringRole {
-		return clusterlink.Binding{}, nil
-	}
-	if game.pending.assignment.AllocationID != "" {
-		return clusterlink.Binding{}, errors.New("login result unconfirmed; reconnect required")
-	}
-	accountID := client.binding.Identity.UserID
-	assigned, found, err := connectionManager.GameOwnerRegistry.Lookup(ctx, accountID)
-	if err != nil {
-		return clusterlink.Binding{}, err
-	}
-	// Leave 回包超时后，game 可能已经释放归属。显式 Enter 只复用仍是同一次分配的记录。
-	if found && alreadyBound {
-		previous := game.confirmed.assignment
-		if assigned.ServerID != previous.ServerID || assigned.AllocationID != previous.AllocationID {
-			return clusterlink.Binding{}, perror.NewError(errors.New("角色归属已变更，请重新登录"), "GAME-RELOGIN-REQUIRED")
-		}
-		return clusterlink.Binding{}, nil
-	}
-	if !found {
-		game.confirmed = backendTarget{}
-		if !enteringRole {
-			return clusterlink.Binding{}, nil
-		}
-		assigned, err = clusterlink.SelectCandidate(connectionManager.App, "game", accountID)
-		if err != nil {
-			return clusterlink.Binding{}, err
-		}
-	}
-	_, reply, err := attachOwner(assigned, !found, func(target placement.Assignment, claim bool) (clusterlink.Reply, error) {
-		candidate := backendTarget{assignment: target, binding: client.binding}
-		command := clusterlink.Command{Action: clusterlink.Attach, Claim: claim}
-		return connectionManager.sendAttach(ctx, game, candidate, "game.Cluster.Dispatch", command)
-	})
-	if err != nil {
-		return clusterlink.Binding{}, err
-	}
-	game.confirmed = backendTarget{assignment: *reply.Assignment, binding: client.binding}
-	game.pending = backendTarget{}
-	return reply.Previous, nil
-}
 
 func (connectionManager *Manager) send(ctx context.Context, client *connection, action clusterlink.Action, request proto.Message) (clusterlink.Reply, error) {
 	var out clusterlink.Reply

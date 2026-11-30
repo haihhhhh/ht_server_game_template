@@ -32,5 +32,5 @@ func (playerManager *PlayerManager) push(ctx context.Context, onlinePlayer *Play
 	if err != nil {
 		return err
 	}
-	return playerManager.App.RPCTo(ctx, binding.connection.Gateway, "gateway.ConnectionPush.Push", new(wrappers.BytesValue), packet)
+	return playerManager.App.RPCTo(ctx, binding.connection.Gateway, "gateway.Connections.Push", new(wrappers.BytesValue), packet)
 }

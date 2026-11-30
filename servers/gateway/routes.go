@@ -35,20 +35,11 @@ func registerRoutes(gatewayApp *app.App, connectionManager *connection.Manager) 
 	); err != nil {
 		return err
 	}
-	if err := gatewayApp.RegisterRemote(
-		&connection.ConnectionReplacementRPC{
+	return gatewayApp.RegisterRemote(
+		&connection.ConnectionRPC{
 			App:               gatewayApp,
 			ConnectionManager: connectionManager,
 		},
 		component.WithName("Connections"),
-	); err != nil {
-		return err
-	}
-	return gatewayApp.RegisterRemote(
-		&connection.ConnectionPushRPC{
-			App:               gatewayApp,
-			ConnectionManager: connectionManager,
-		},
-		component.WithName("ConnectionPush"),
 	)
 }
