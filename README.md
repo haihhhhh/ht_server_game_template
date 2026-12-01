@@ -12,6 +12,7 @@ Go 游戏服务端项目模板。连接由 `gateway` 管理，`account` 验证�
 
 | 你要做的事 | 从这里开始 |
 | --- | --- |
+| 从源码看四个服务怎样装配、角色和背包由谁持有 | [核心结构体关系图](docs/core-struct-assembly.md) |
 | 创建自己的服务端、协议和表格仓库 | [从模板创建项目](docs/create-project.md) |
 | 修改登录、选角或同账号顶号 | [账号与角色](docs/accounts-and-roles.md) · [网关与节点归属](docs/cluster.md) |
 | 增加玩家协议和玩法 | [开发指南](docs/development.md) · [玩家模块](docs/player-modules.md) · [一次道具请求的调用顺序](docs/business-request-flow.md) |
