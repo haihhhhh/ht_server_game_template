@@ -24,6 +24,10 @@ type Manager struct {
 	mu                   sync.Mutex
 	users                map[int64]*accountEntry
 	disconnectQueues     [DisconnectQueueCount]*persistence.Queue
+	closing              map[access.Identity]<-chan error // 包括自然断线时已入队、尚未完成的通知。
+	notifyDisconnect     closeBackend
+	drainOnce            sync.Once
+	drainErr             error
 	stopping             bool
 }
 
@@ -54,6 +58,8 @@ func (connectionManager *Manager) Init(context.Context) error {
 		return errors.New("connection: max sessions must be positive")
 	}
 	connectionManager.users = make(map[int64]*accountEntry)
+	connectionManager.closing = make(map[access.Identity]<-chan error)
+	connectionManager.notifyDisconnect = notifyBackend(connectionManager.App.RPCQueuedSessionClosed)
 	// 任一队列都能接下全部预留名额，即使所有账号恰好分到同一队列。
 	options := persistence.Options{
 		Capacity: connectionManager.MaxSessions,
@@ -74,25 +80,7 @@ func (connectionManager *Manager) Init(context.Context) error {
 }
 
 func (connectionManager *Manager) Close() error {
-	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
-	defer cancel()
-
-	var drained [len(connectionManager.disconnectQueues)]<-chan struct{}
-	connectionManager.mu.Lock()
-	connectionManager.stopping = true
-	for i, queue := range connectionManager.disconnectQueues {
-		drained[i] = queue.BeginClose()
-	}
-	connectionManager.mu.Unlock()
-
-	for _, done := range drained {
-		select {
-		case <-done:
-		case <-ctx.Done():
-			return ctx.Err()
-		}
-	}
-	return nil
+	return connectionManager.Drain(context.Background())
 }
 
 // withReadyConnection 串行处理同一条已登录连接的请求，下线通知等当前转发结束后再发送。

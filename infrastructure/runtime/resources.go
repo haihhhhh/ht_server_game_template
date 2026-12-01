@@ -27,7 +27,9 @@ type Resources struct {
 	DB          *database.Service
 	Data        *tables.Module[gamedata.Data]
 	Logger      *slog.Logger
-	discovery   *clientv3.Client
+	// BeforeStop 在关闭网络前执行服务自己的收尾；只有网关需要先发下线通知。
+	BeforeStop func(context.Context) error
+	discovery  *clientv3.Client
 }
 
 func (resources *Resources) openClock(baseConfig config.Base) error {

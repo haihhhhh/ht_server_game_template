@@ -45,6 +45,7 @@ func Run() error {
 			return nil, buildErr
 		}
 		connectionManager.App = gatewayApp
+		resources.BeforeStop = connectionManager.Drain
 		if buildErr = configureAuthentication(gatewayApp, connectionManager, gatewayConfig.MaxSessions); buildErr != nil {
 			return nil, buildErr
 		}

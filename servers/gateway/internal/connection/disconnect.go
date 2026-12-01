@@ -30,21 +30,34 @@ func (connectionManager *Manager) OnDisconnected(id access.Identity) {
 	if slot == nil || slot.current.binding.Identity != id {
 		return
 	}
+	connectionManager.enqueueDisconnectLocked(accountID, slot)
+}
+
+// 调用方持有管理锁。在线名额在这里移交给队列；之后同一条连接的关闭回调会跳过。
+func (connectionManager *Manager) enqueueDisconnectLocked(accountID int64, slot *accountEntry) error {
+	id := slot.current.binding.Identity
+	delete(connectionManager.users, accountID)
 	batch := observability.RequestContext(context.Background())
-	_, err = connectionManager.disconnectQueueFor(id.UserID).SubmitContext(batch, func(ctx context.Context) error {
+	done, err := connectionManager.disconnectQueueFor(id.UserID).SubmitContext(batch, func(ctx context.Context) error {
+		defer func() {
+			connectionManager.mu.Lock()
+			defer connectionManager.mu.Unlock()
+			delete(connectionManager.closing, id)
+		}()
 		closeErr := slot.inTurn(ctx, func() error {
-			return slot.notifyClosed(ctx, notifyBackend(connectionManager.App.RPCQueuedSessionClosed))
+			return slot.notifyClosed(ctx, connectionManager.notifyDisconnect)
 		})
 		if closeErr != nil {
-			observability.Logger(ctx).Error("下线通知未确认，保留后端归属", "component", "connection", "stage", "disconnect", "kind", "rpc_unconfirmed")
+			observability.Logger(ctx).Error("下线通知未确认，保留后端归属", "component", "connection", "stage", "disconnect", "kind", "rpc_unconfirmed", "connection_id", id.ConnectionID, "error", closeErr)
 		}
 		return closeErr
 	}, 512)
-	// 在同一把锁内将在线名额转给队列。Pending 包含正在执行的任务，执行完才让出容量。
-	delete(connectionManager.users, accountID)
 	if err != nil {
-		observability.Logger(batch).Error("下线通知未入队，保留后端归属", "component", "connection", "stage", "enqueue", "kind", "queue_rejected")
+		observability.Logger(batch).Error("下线通知未入队，保留后端归属", "component", "connection", "stage", "enqueue", "kind", "queue_rejected", "connection_id", id.ConnectionID)
+		return err
 	}
+	connectionManager.closing[id] = done
+	return nil
 }
 
 func (connectionManager *Manager) disconnectQueueFor(accountUID string) *persistence.Queue {
@@ -91,7 +104,7 @@ func (target *backendTarget) close(ctx context.Context, route string, notify clo
 		return nil
 	}
 	if err := notify(ctx, route, *target); err != nil {
-		return fmt.Errorf("%s: %w", route, err)
+		return fmt.Errorf("%s (%s): %w", route, target.assignment.ServerID, err)
 	}
 	*target = backendTarget{}
 	return nil

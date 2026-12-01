@@ -31,6 +31,11 @@ func (accountHandler *Account) Login(ctx context.Context, req *pb.LoginReq) (*pb
 		if req == nil || !protocol.ValidLoginInput(req.ChannelId, req.Username, req.Credential) || proto.Size(req) > protocol.MaxLoginPayloadBytes {
 			return nil, errcode.Public(access.ErrUnauthenticated)
 		}
+		if accountHandler.ConnectionManager != nil {
+			if err := accountHandler.ConnectionManager.CheckLoginOpen(); err != nil {
+				return nil, errcode.Public(err)
+			}
+		}
 		identity, err := accountHandler.App.Login(ctx, func(ctx context.Context) (string, error) {
 			return accountHandler.verifyLogin(ctx, req)
 		})
