@@ -6,7 +6,7 @@ import (
 	model "github.com/haihhhhh/ht_server_game_template/common/model/database"
 )
 
-// Account 只在自己的循环中访问；对外返回值副本，不暴露缓存指针。
+// Account 的业务资料只在账号循环内处理。断线时管理器可在锁内读取连接绑定。
 type Account struct {
 	data            model.Account
 	binding         clusterlink.Binding

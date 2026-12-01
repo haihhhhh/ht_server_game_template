@@ -31,7 +31,8 @@ func (roleService *Service) createRole(ctx context.Context, accountID int64, zon
 	return database.RunAndWait(ctx, roleService.DB, database.AccountKey(accountID), int64(len(zone)+len(name))+256, func(db *gorm.DB) (*model.Role, error) {
 		var role model.Role
 		err := db.Transaction(func(tx *gorm.DB) error {
-			// 两台 account 同时遇到首次建角时，也必须先锁同一账号，再看区内已有角色。
+			// 建角请求超时后，原节点的事务可能在归属释放时仍未结束。
+			// 先锁同一条账号记录，再查区内角色，避免两笔事务同时使用最后一个名额。
 			var account model.Account
 			err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Select("id", "status").First(&account, "id = ?", accountID).Error
 			if errors.Is(err, gorm.ErrRecordNotFound) {

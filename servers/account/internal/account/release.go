@@ -8,17 +8,23 @@ import (
 	"time"
 
 	"github.com/haihhhhh/ht_server_frame/placement"
+	"github.com/haihhhhh/ht_server_game_template/common/clusterlink"
 	"github.com/haihhhhh/ht_server_game_template/infrastructure/database"
 )
 
 const ownershipReleaseInterval = 3 * time.Second
 
-// release 每账号只启动一个退出任务；归属未确认释放期间仍保留退出条目。
-func (accountManager *AccountManager) release(accountID int64, accountEntry *accountSlot) {
+// beginRelease 仅在当前连接断开时启动退出。停服或首次关联失败传 nil，直接回收该条目。
+// 已开始退出的条目共用同一个完成信号。在线账号收到旧连接通知时返回 false。
+func (accountManager *AccountManager) beginRelease(accountID int64, accountEntry *accountSlot, disconnected *clusterlink.Binding) bool {
 	accountManager.mu.Lock()
 	if accountEntry.leaving {
 		accountManager.mu.Unlock()
-		return
+		return true
+	}
+	if disconnected != nil && !accountEntry.state.binding.SameConnection(*disconnected) {
+		accountManager.mu.Unlock()
+		return false
 	}
 	accountEntry.leaving = true
 	accountManager.mu.Unlock()
@@ -47,6 +53,7 @@ func (accountManager *AccountManager) release(accountID int64, accountEntry *acc
 				"component", "account", "stage", "leave", "account_id", accountID)
 		}
 	}()
+	return true
 }
 
 // 退出只提交剩余变化。即使最后提交失败，释放归属前也等同一账号先前入队的保存。

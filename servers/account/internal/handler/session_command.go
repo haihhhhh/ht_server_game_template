@@ -14,92 +14,87 @@ import (
 	"github.com/haihhhhh/ht_server_game_template/servers/account/internal/account"
 )
 
-func (accountsHandler *AccountSessionRPC) checkAccountBinding(ctx context.Context, accountID int64, binding clusterlink.Binding) error {
-	_, err := accountsHandler.AccountManager.Call(ctx, accountID, 256, func(_ context.Context, onlineAccount *account.Account) (any, error) {
-		return nil, onlineAccount.Check(binding)
-	})
-	return err
+// HandleSessionCommand 接收网关发给当前账号的选服、建角和连接检查请求。
+func (accountsHandler *AccountSessionRPC) HandleSessionCommand(ctx context.Context, requestPacket *wrappers.BytesValue) (*wrappers.BytesValue, error) {
+	return app.HandleRequest(ctx, accountsHandler.App, "Accounts.HandleSessionCommand", app.OnlineRPCSession, requestPacket, accountsHandler.queueSessionCommand)
 }
 
-// HandleSessionCommand 接收绑定到本节点的账号请求。查询和建角在账号循环外执行，返回前再核对连接。
-func (accountsHandler *AccountSessionRPC) HandleSessionCommand(ctx context.Context, requestPacket *wrappers.BytesValue) (*wrappers.BytesValue, error) {
-	return app.HandleRequest(ctx, accountsHandler.App, "Accounts.HandleSessionCommand", app.OnlineRPCSession, requestPacket, func(ctx context.Context, requestPacket *wrappers.BytesValue) (*wrappers.BytesValue, error) {
-		_, binding, err := accountsHandler.decode(ctx, requestPacket)
-		if err != nil {
-			return nil, err
+func (accountsHandler *AccountSessionRPC) queueSessionCommand(ctx context.Context, requestPacket *wrappers.BytesValue) (*wrappers.BytesValue, error) {
+	command, binding, err := accountsHandler.readOwnedCommand(ctx, requestPacket)
+	if err != nil {
+		return nil, err
+	}
+	accountID, err := clusterlink.ParseAccountID(binding.Identity.UserID)
+	if err != nil {
+		return nil, err
+	}
+	// 换绑也在这个账号的循环中执行。轮到请求时核对一次，后续查库和建角都在本轮完成。
+	reply, err := accountsHandler.AccountManager.Call(ctx, accountID, int64(len(requestPacket.Value)), func(task context.Context, onlineAccount *account.Account) (any, error) {
+		if checkErr := onlineAccount.Check(binding); checkErr != nil {
+			return nil, checkErr
 		}
-		accountID, err := clusterlink.ParseAccountID(binding.Identity.UserID)
-		if err != nil {
-			return nil, err
-		}
-		if err = accountsHandler.checkAccountBinding(ctx, accountID, binding); err != nil {
-			return nil, err
-		}
-		var command clusterlink.Command
-		if err = clusterlink.Decode(requestPacket, &command); err != nil {
-			return nil, err
-		}
-		request, err := command.Request()
-		if err != nil {
-			return nil, err
-		}
-		var result proto.Message
-		if !command.Action.IsAccountSessionCommand() {
-			return nil, access.ErrForbidden
-		}
-		switch command.Action {
-		case clusterlink.CheckAccountBinding:
-			// 登录末尾只确认绑定，上面已在账号循环内核对，可以直接回复。
-			return clusterlink.EncodeReply(&pb.ListRolesRep{})
-		case clusterlink.ListZonesWithRoles:
-			result, err = accountsHandler.listZonesWithRoles(ctx, accountID)
-			if err != nil {
-				return nil, err
-			}
-		case clusterlink.CreateRole:
-			req := request.(*pb.CreateRoleReq)
-			role, createErr := accountsHandler.RoleService.CreateRole(ctx, accountID, req.Zone, req.Name)
-			if createErr != nil {
-				return nil, createErr
-			}
-			result = &pb.CreateRoleRep{Role: roleInfo(role)}
-		case clusterlink.GetOrCreateRoleForEntry:
-			req := request.(*pb.EnterReq)
-			if req.RoleId != 0 {
-				return nil, access.ErrForbidden
-			}
-			role, resolveErr := accountsHandler.RoleService.GetOrCreateRoleForEntry(ctx, accountID, req.Zone)
-			if resolveErr != nil {
-				return nil, resolveErr
-			}
-			result = &pb.CreateRoleRep{Role: roleInfo(role)}
-		case clusterlink.ListRolesInZone, clusterlink.CheckGameEntry:
-			req := request.(*pb.EnterReq)
-			if err = accountsHandler.RoleService.CheckZone(req.Zone, command.Action == clusterlink.CheckGameEntry); err != nil {
-				return nil, err
-			}
-			out := &pb.ListRolesRep{}
-			if command.Action == clusterlink.ListRolesInZone || req.RoleId != 0 {
-				values, queryErr := accountsHandler.RoleService.ListRolesInZone(ctx, accountID, req.Zone, req.RoleId)
-				if queryErr != nil {
-					return nil, queryErr
-				}
-				if command.Action == clusterlink.CheckGameEntry && (len(values) != 1 || values[0].Status != model.Normal) {
-					return nil, errcode.RoleForbidden()
-				}
-				for i := range values {
-					out.Roles = append(out.Roles, roleInfo(&values[i]))
-				}
-			}
-			result = out
-		default:
-			return nil, access.ErrForbidden
-		}
-		if err = accountsHandler.checkAccountBinding(ctx, accountID, binding); err != nil {
-			return nil, err
-		}
-		return clusterlink.EncodeReply(result)
+		return accountsHandler.executeSessionCommand(task, accountID, command)
 	})
+	if err != nil {
+		return nil, err
+	}
+	return clusterlink.EncodeReply(reply.(proto.Message))
+}
+
+func (accountsHandler *AccountSessionRPC) executeSessionCommand(ctx context.Context, accountID int64, command clusterlink.Command) (proto.Message, error) {
+	if !command.Action.IsAccountSessionCommand() {
+		return nil, access.ErrForbidden
+	}
+	request, err := command.Request()
+	if err != nil {
+		return nil, err
+	}
+	switch command.Action {
+	case clusterlink.CheckAccountBinding:
+		return &pb.ListRolesRep{}, nil
+	case clusterlink.ListZonesWithRoles:
+		return accountsHandler.listZonesWithRoles(ctx, accountID)
+	case clusterlink.CreateRole:
+		req := request.(*pb.CreateRoleReq)
+		role, createErr := accountsHandler.RoleService.CreateRole(ctx, accountID, req.Zone, req.Name)
+		if createErr != nil {
+			return nil, createErr
+		}
+		return &pb.CreateRoleRep{Role: roleInfo(role)}, nil
+	case clusterlink.GetOrCreateRoleForEntry:
+		req := request.(*pb.EnterReq)
+		if req.RoleId != 0 {
+			return nil, access.ErrForbidden
+		}
+		role, resolveErr := accountsHandler.RoleService.GetOrCreateRoleForEntry(ctx, accountID, req.Zone)
+		if resolveErr != nil {
+			return nil, resolveErr
+		}
+		return &pb.CreateRoleRep{Role: roleInfo(role)}, nil
+	case clusterlink.ListRolesInZone, clusterlink.CheckGameEntry:
+		req := request.(*pb.EnterReq)
+		entering := command.Action == clusterlink.CheckGameEntry
+		if err = accountsHandler.RoleService.CheckZone(req.Zone, entering); err != nil {
+			return nil, err
+		}
+		reply := &pb.ListRolesRep{}
+		if entering && req.RoleId == 0 {
+			return reply, nil
+		}
+		roles, queryErr := accountsHandler.RoleService.ListRolesInZone(ctx, accountID, req.Zone, req.RoleId)
+		if queryErr != nil {
+			return nil, queryErr
+		}
+		if entering && (len(roles) != 1 || roles[0].Status != model.Normal) {
+			return nil, errcode.RoleForbidden()
+		}
+		for i := range roles {
+			reply.Roles = append(reply.Roles, roleInfo(&roles[i]))
+		}
+		return reply, nil
+	default:
+		return nil, access.ErrForbidden
+	}
 }
 
 func roleInfo(role *model.Role) *pb.RoleInfo {

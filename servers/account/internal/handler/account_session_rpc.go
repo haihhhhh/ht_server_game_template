@@ -56,22 +56,22 @@ func (accountsHandler *AccountSessionRPC) Closed(ctx context.Context, q *wrapper
 	})
 }
 
-func (accountsHandler *AccountSessionRPC) decode(ctx context.Context, q *wrappers.BytesValue) (placement.Assignment, clusterlink.Binding, error) {
+func (accountsHandler *AccountSessionRPC) readOwnedCommand(ctx context.Context, q *wrappers.BytesValue) (clusterlink.Command, clusterlink.Binding, error) {
 	command, binding, err := readAccountCommand(ctx, q)
 	if err != nil {
-		return placement.Assignment{}, binding, err
+		return command, binding, err
 	}
 	if command.Claim {
-		return placement.Assignment{}, binding, access.ErrForbidden
+		return command, binding, access.ErrForbidden
 	}
 	assignment, found, err := accountsHandler.AccountOwnerRegistry.Lookup(ctx, binding.Identity.UserID)
 	if err != nil {
-		return assignment, binding, err
+		return command, binding, err
 	}
 	if !found || assignment.ServerID != accountsHandler.App.ServerID() || assignment.AllocationID != command.Allocation {
-		return assignment, binding, access.ErrForbidden
+		return command, binding, access.ErrForbidden
 	}
-	return assignment, binding, nil
+	return command, binding, nil
 }
 
 func readAccountCommand(ctx context.Context, q *wrappers.BytesValue) (clusterlink.Command, clusterlink.Binding, error) {

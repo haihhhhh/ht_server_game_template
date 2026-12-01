@@ -30,7 +30,7 @@ type accountSlot struct {
 	closed           chan struct{}
 }
 
-// AccountManager 管理本节点在线账号；DB 等待不持有索引锁，也不占用账号循环。
+// AccountManager 管理本节点在线账号。每个账号独立排队，等数据库时不持有管理器索引锁。
 type AccountManager struct {
 	DB                         *database.Service
 	AccountOwnerRegistry       *placement.Registry
@@ -153,7 +153,7 @@ func (accountManager *AccountManager) Attach(ctx context.Context, assignment pla
 	}
 	if err != nil || !ownsAssignment {
 		if fresh {
-			accountManager.release(accountID, accountEntry)
+			accountManager.beginRelease(accountID, accountEntry, nil)
 		}
 		if err != nil {
 			return clusterlink.Reply{}, err
@@ -171,7 +171,7 @@ func (accountManager *AccountManager) Attach(ctx context.Context, assignment pla
 			return value, err
 		})
 		if err != nil {
-			accountManager.release(accountID, accountEntry)
+			accountManager.beginRelease(accountID, accountEntry, nil)
 			return clusterlink.Reply{}, err
 		}
 	}
@@ -182,6 +182,16 @@ func (accountManager *AccountManager) Attach(ctx context.Context, assignment pla
 		}
 		if onlineAccount.data.Status != model.Normal {
 			return nil, ErrBanned
+		}
+		// 断线从循环外核对同一份绑定。换绑和标记退出共用这把短锁。
+		accountManager.mu.Lock()
+		defer accountManager.mu.Unlock()
+		// Call 可能因原请求超时先返回。断线已核对过后，迟到的回调不能再写入新绑定。
+		if requestErr := ctx.Err(); requestErr != nil {
+			return nil, requestErr
+		}
+		if accountEntry.leaving || accountManager.closing {
+			return nil, ErrBusy
 		}
 		if onlineAccount.binding.Gateway == binding.Gateway && onlineAccount.binding.Identity.Generation > binding.Identity.Generation {
 			return nil, access.ErrUnauthenticated
@@ -205,7 +215,7 @@ func (accountManager *AccountManager) Attach(ctx context.Context, assignment pla
 	})
 	if fresh {
 		if err != nil {
-			accountManager.release(accountID, accountEntry)
+			accountManager.beginRelease(accountID, accountEntry, nil)
 		} else {
 			accountManager.mu.Lock()
 			accountEntry.loading = false
@@ -246,24 +256,13 @@ func (accountManager *AccountManager) Disconnect(ctx context.Context, allocation
 		// 容量拒绝或旧分配已经释放，这次通知不需要创建对象，也不碰其他分配。
 		return nil
 	}
+	// 先等正在进行的关联或换绑结束。即使网关已经超时，这条通知仍须核对。
 	accountEntry.op.Lock()
-	accountManager.mu.Lock()
-	leaving := accountEntry.leaving
-	accountManager.mu.Unlock()
-	if !leaving {
-		// 若通知恰好在首次登录中到达，仍要在绑定完成后处理，独立短期限只用于核对当前连接。
-		check, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
-		out, err := accountEntry.loop.Call(check, accountEntry.assignment.Scope, 512, func(_ context.Context, onlineAccount *Account) (any, error) {
-			return onlineAccount.binding.SameConnection(binding), nil
-		})
-		cancel()
-		if err != nil || !out.(bool) {
-			accountEntry.op.Unlock()
-			return err
-		}
-		accountManager.release(accountID, accountEntry)
-	}
+	releasing := accountManager.beginRelease(accountID, accountEntry, &binding)
 	accountEntry.op.Unlock()
+	if !releasing {
+		return nil
+	}
 	select {
 	case <-accountEntry.closed:
 		return nil
@@ -299,7 +298,7 @@ func (accountManager *AccountManager) Close() error {
 	}
 	accountManager.mu.Unlock()
 	for accountID, accountEntry := range list {
-		accountManager.release(accountID, accountEntry)
+		accountManager.beginRelease(accountID, accountEntry, nil)
 	}
 	timer := time.NewTimer(5 * time.Second)
 	defer timer.Stop()
