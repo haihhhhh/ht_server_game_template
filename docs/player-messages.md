@@ -44,6 +44,7 @@ sequenceDiagram
 | 发送目标 | 使用方式 |
 | --- | --- |
 | 本次请求的连接 | 返回具体的 Rep |
+| 同一连接需先收到 Rep，再收到本次操作附带的通知 | [组件的 `PostPush(message)`](player-modules.md#在一次请求的响应之后推送)。例如使用经验道具触发升级，客户端先收 `UseExpItemRep`，再收 `LevelUpNotice`。 |
 | 网关里当前请求的已登录连接 | `App.PushMessage(ctx, message)` |
 | game 里该玩家的当前连接 | `Player.Push(ctx, message)` |
 | 多个账号 | `App.PushToUsers(ctx, "gateway", uids, message)`，传 1–128 个不重复的 Pitaya 字符串 UID；接收范围由服务端校验。账号广播在跨网关换绑的窗口可能命中两个订阅。 |
