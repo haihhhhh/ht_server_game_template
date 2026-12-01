@@ -23,7 +23,7 @@ func (accountsHandler *AccountSessionRPC) checkAccountBinding(ctx context.Contex
 
 // HandleSessionCommand 接收绑定到本节点的账号请求。查询和建角在账号循环外执行，返回前再核对连接。
 func (accountsHandler *AccountSessionRPC) HandleSessionCommand(ctx context.Context, requestPacket *wrappers.BytesValue) (*wrappers.BytesValue, error) {
-	return app.CallRemote(ctx, accountsHandler.App, "Accounts.HandleSessionCommand", false, requestPacket, func(ctx context.Context, requestPacket *wrappers.BytesValue) (*wrappers.BytesValue, error) {
+	return app.HandleRequest(ctx, accountsHandler.App, "Accounts.HandleSessionCommand", app.OnlineRPCSession, requestPacket, func(ctx context.Context, requestPacket *wrappers.BytesValue) (*wrappers.BytesValue, error) {
 		_, binding, err := accountsHandler.decode(ctx, requestPacket)
 		if err != nil {
 			return nil, err

@@ -21,7 +21,7 @@ type CredentialRPC struct {
 
 // Authenticate 仅注册为内部 RPC；服务认证由 NATS 完成，此时尚无玩家登录身份。
 func (credentialsHandler *CredentialRPC) Authenticate(ctx context.Context, req *pb.LoginReq) (*pb.LoginRep, error) {
-	return app.Call(ctx, credentialsHandler.App, "Credentials.Authenticate", false, req, func(ctx context.Context, req *pb.LoginReq) (*pb.LoginRep, error) {
+	return app.HandleRequest(ctx, credentialsHandler.App, "Credentials.Authenticate", app.NoSessionRequired, req, func(ctx context.Context, req *pb.LoginReq) (*pb.LoginRep, error) {
 		if req == nil {
 			return nil, access.ErrUnauthenticated
 		}

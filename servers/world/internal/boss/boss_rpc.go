@@ -29,7 +29,7 @@ func validScope(scope string) bool {
 
 // Claim 预留本地容量并准备 Boss，只返回归属。攻击始终通过另一次普通 RPC 执行。
 func (bossHandler *BossRPC) Claim(ctx context.Context, request *wrappers.BytesValue) (*wrappers.BytesValue, error) {
-	return app.Call(ctx, bossHandler.App, "Boss.Claim", false, request, func(ctx context.Context, request *wrappers.BytesValue) (*wrappers.BytesValue, error) {
+	return app.HandleRequest(ctx, bossHandler.App, "Boss.Claim", app.NoSessionRequired, request, func(ctx context.Context, request *wrappers.BytesValue) (*wrappers.BytesValue, error) {
 		var candidate placement.Assignment
 		if clusterlink.Decode(request, &candidate) != nil || !validScope(candidate.Scope) || candidate.AllocationID == "" || len(candidate.AllocationID) > 128 || candidate.ServerID != bossHandler.App.ServerID() {
 			return nil, execution.ErrInvalid
@@ -43,7 +43,7 @@ func (bossHandler *BossRPC) Claim(ctx context.Context, request *wrappers.BytesVa
 }
 
 func (bossHandler *BossRPC) Attack(ctx context.Context, request *wrappers.BytesValue) (*wrappers.BytesValue, error) {
-	return app.Call(ctx, bossHandler.App, "Boss.Attack", false, request, func(ctx context.Context, request *wrappers.BytesValue) (*wrappers.BytesValue, error) {
+	return app.HandleRequest(ctx, bossHandler.App, "Boss.Attack", app.NoSessionRequired, request, func(ctx context.Context, request *wrappers.BytesValue) (*wrappers.BytesValue, error) {
 		var q worldlink.Attack
 		if clusterlink.Decode(request, &q) != nil {
 			return nil, access.ErrForbidden

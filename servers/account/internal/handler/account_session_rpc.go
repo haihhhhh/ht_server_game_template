@@ -24,7 +24,7 @@ type AccountSessionRPC struct {
 }
 
 func (accountsHandler *AccountSessionRPC) Attach(ctx context.Context, q *wrappers.BytesValue) (*wrappers.BytesValue, error) {
-	return app.CallRemote(ctx, accountsHandler.App, "Accounts.Attach", false, q, func(ctx context.Context, q *wrappers.BytesValue) (*wrappers.BytesValue, error) {
+	return app.HandleRequest(ctx, accountsHandler.App, "Accounts.Attach", app.OnlineRPCSession, q, func(ctx context.Context, q *wrappers.BytesValue) (*wrappers.BytesValue, error) {
 		command, binding, err := readAccountCommand(ctx, q)
 		if err != nil {
 			return nil, err
@@ -43,7 +43,7 @@ func (accountsHandler *AccountSessionRPC) Attach(ctx context.Context, q *wrapper
 }
 
 func (accountsHandler *AccountSessionRPC) Closed(ctx context.Context, q *wrappers.BytesValue) (*wrappers.BytesValue, error) {
-	return app.CallRemote(ctx, accountsHandler.App, "Accounts.Closed", true, q, func(ctx context.Context, q *wrappers.BytesValue) (*wrappers.BytesValue, error) {
+	return app.HandleRequest(ctx, accountsHandler.App, "Accounts.Closed", app.DisconnectRPCSession, q, func(ctx context.Context, q *wrappers.BytesValue) (*wrappers.BytesValue, error) {
 		command, binding, err := readAccountCommand(ctx, q)
 		if err != nil {
 			return nil, err

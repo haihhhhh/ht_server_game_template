@@ -27,7 +27,7 @@ sequenceDiagram
     end
     C->>W: R01 请求序号 + 消息编号 + UseExpItemReq
     W->>F: R02 编号转路由，Pitaya解码并调用UseExpItem
-    F->>G: R03 app.Call检查登录，调用ForwardPlayer
+    F->>G: R03 app.HandleRequest 按 ClientSession 核对当前连接，再调用 ForwardPlayer
     G->>G: R04 核对当前连接与已确认的 game 绑定
     G->>N: R05 RPCToBoundServer，定向调用原 game.Cluster.Dispatch
     N->>H: R06 Dispatch / receive，读取账号、连接身份和本次分配编号

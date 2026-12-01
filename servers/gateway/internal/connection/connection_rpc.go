@@ -18,7 +18,7 @@ type ConnectionRPC struct {
 }
 
 func (connectionRPC *ConnectionRPC) Replace(ctx context.Context, packet *wrappers.BytesValue) (*wrappers.BytesValue, error) {
-	return app.CallRemote(ctx, connectionRPC.App, "Connections.Replace", false, packet, func(ctx context.Context, packet *wrappers.BytesValue) (*wrappers.BytesValue, error) {
+	return app.HandleRequest(ctx, connectionRPC.App, "Connections.Replace", app.OnlineRPCSession, packet, func(ctx context.Context, packet *wrappers.BytesValue) (*wrappers.BytesValue, error) {
 		id, err := access.FromContext(ctx)
 		if err != nil {
 			return nil, err
@@ -39,7 +39,7 @@ func (connectionRPC *ConnectionRPC) Replace(ctx context.Context, packet *wrapper
 }
 
 func (connectionRPC *ConnectionRPC) Push(ctx context.Context, packet *wrappers.BytesValue) (*wrappers.BytesValue, error) {
-	return app.CallRemote(ctx, connectionRPC.App, "Connections.Push", false, packet, func(ctx context.Context, packet *wrappers.BytesValue) (*wrappers.BytesValue, error) {
+	return app.HandleRequest(ctx, connectionRPC.App, "Connections.Push", app.OnlineRPCSession, packet, func(ctx context.Context, packet *wrappers.BytesValue) (*wrappers.BytesValue, error) {
 		id, err := access.FromContext(ctx)
 		if err != nil {
 			return nil, err

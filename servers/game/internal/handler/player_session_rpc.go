@@ -40,13 +40,13 @@ type PlayerSessionRPC struct {
 }
 
 func (playerSessionRPC *PlayerSessionRPC) Dispatch(ctx context.Context, requestPacket *wrappers.BytesValue) (*wrappers.BytesValue, error) {
-	return app.CallRemote(ctx, playerSessionRPC.App, "Cluster.Dispatch", false, requestPacket, func(ctx context.Context, requestPacket *wrappers.BytesValue) (*wrappers.BytesValue, error) {
+	return app.HandleRequest(ctx, playerSessionRPC.App, "Cluster.Dispatch", app.OnlineRPCSession, requestPacket, func(ctx context.Context, requestPacket *wrappers.BytesValue) (*wrappers.BytesValue, error) {
 		out, err := playerSessionRPC.receive(ctx, requestPacket, false)
 		return out, publicError(err)
 	})
 }
 func (playerSessionRPC *PlayerSessionRPC) Closed(ctx context.Context, requestPacket *wrappers.BytesValue) (*wrappers.BytesValue, error) {
-	return app.CallRemote(ctx, playerSessionRPC.App, "Cluster.Closed", true, requestPacket, func(ctx context.Context, requestPacket *wrappers.BytesValue) (*wrappers.BytesValue, error) {
+	return app.HandleRequest(ctx, playerSessionRPC.App, "Cluster.Closed", app.DisconnectRPCSession, requestPacket, func(ctx context.Context, requestPacket *wrappers.BytesValue) (*wrappers.BytesValue, error) {
 		out, err := playerSessionRPC.receive(ctx, requestPacket, true)
 		return out, publicError(err)
 	})

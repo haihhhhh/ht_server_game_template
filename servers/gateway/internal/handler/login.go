@@ -21,13 +21,13 @@ type Account struct {
 }
 
 func (accountHandler *Account) ListZones(ctx context.Context, req *pb.ListZonesReq) (*pb.ListZonesRep, error) {
-	return app.Call(ctx, accountHandler.App, "Account.ListZones", true, req, func(ctx context.Context, req *pb.ListZonesReq) (*pb.ListZonesRep, error) {
+	return app.HandleRequest(ctx, accountHandler.App, "Account.ListZones", app.ClientSession, req, func(ctx context.Context, req *pb.ListZonesReq) (*pb.ListZonesRep, error) {
 		return accountHandler.ConnectionManager.ListZonesWithRoles(ctx, req)
 	})
 }
 
 func (accountHandler *Account) Login(ctx context.Context, req *pb.LoginReq) (*pb.LoginRep, error) {
-	return app.Call(ctx, accountHandler.App, "Account.Login", false, req, func(ctx context.Context, req *pb.LoginReq) (*pb.LoginRep, error) {
+	return app.HandleRequest(ctx, accountHandler.App, "Account.Login", app.NoSessionRequired, req, func(ctx context.Context, req *pb.LoginReq) (*pb.LoginRep, error) {
 		if req == nil || !protocol.ValidLoginInput(req.ChannelId, req.Username, req.Credential) || proto.Size(req) > protocol.MaxLoginPayloadBytes {
 			return nil, errcode.Public(access.ErrUnauthenticated)
 		}

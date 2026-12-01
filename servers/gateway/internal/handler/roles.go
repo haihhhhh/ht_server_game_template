@@ -17,5 +17,5 @@ type Roles struct {
 }
 
 func (rolesHandler *Roles) Create(ctx context.Context, req *pb.CreateRoleReq) (*pb.CreateRoleRep, error) {
-	return app.Call(ctx, rolesHandler.App, "Roles.Create", true, req, rolesHandler.ConnectionManager.CreateRole)
+	return app.HandleRequest(ctx, rolesHandler.App, "Roles.Create", app.ClientSession, req, rolesHandler.ConnectionManager.CreateRole)
 }
