@@ -13,6 +13,7 @@ import (
 )
 
 type Module struct {
+	*modules.ReplyPushes
 	config *gamedata.Data
 	// 仅显式整体同步使用；恢复时绑定当前玩家的汇总方法，不在普通请求中调用。
 	currentState func() *pb.PlayerState

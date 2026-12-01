@@ -47,6 +47,9 @@ sequenceDiagram
     R-->>I: 检查后的经验总值
     I->>I: R10c Consume，扣除道具并标记变化
     I->>R: R10d ApplyExp，增加经验并标记变化
+    opt 角色升级
+      R->>P: R10d PostPush，登记 LevelUpNotice
+    end
     I-->>A: 业务成功
     A->>I: R10e 读取本次道具的剩余数量
     I-->>A: 当前数量，包括零
@@ -61,6 +64,9 @@ sequenceDiagram
     G-->>F: R11 返回生成入口的响应对象
     F-->>W: R11 交给框架与Pitaya编码发送
     W-->>C: R12 原请求序号 + 响应消息编号 + UseExpItemRep
+    opt 同次成功请求登记了升级通知，原连接仍有效
+      W-->>C: R12 同一 Agent 再发独立的 LevelUpNotice
+    end
 ```
 
 R10 是同一个玩家循环内的顺序方法调用，不是组件之间互发 RPC。其他玩家有自己的循环。图画的是成功路径；校验、排队或 RPC 失败会提前返回错误，不会继续执行所有步骤。

@@ -2,7 +2,10 @@
 // 编号对照：docs/business-request-flow.md；TODO(业务扩展) 表示项目续写位置，不表示现有功能未完成。
 package profile
 
-import "errors"
+import (
+	"errors"
+	pb "github.com/haihhhhh/ht_server_game_template/common/protocol/generated"
+)
 
 // MaxExperience 是存档数值安全界限；实际玩法上限来自本次等级配置。
 const MaxExperience int64 = 1000000000000
@@ -29,7 +32,11 @@ func (profileModule *Module) PrepareAddExp(amount int64) (int64, error) {
 
 // ApplyExp 只接收同一玩家操作刚刚校验过的结果，不允许客户端直接设置经验。
 func (profileModule *Module) ApplyExp(total int64) {
+	previousLevel := profileModule.Level()
 	profileModule.data.Experience = total
+	if level := profileModule.Level(); level > previousLevel {
+		profileModule.PostPush(&pb.LevelUpNotice{Level: level})
+	}
 }
 func (profileModule *Module) SetPreferences(value string) error {
 	if len(value) > maxPreferencesBytes {

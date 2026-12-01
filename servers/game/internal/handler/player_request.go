@@ -11,13 +11,13 @@ import (
 )
 
 // playerRequest 在身份和归属核对后，将普通协议交给该玩家的循环。
-func (playerSessionRPC *PlayerSessionRPC) playerRequest(ctx context.Context, accountID int64, request proto.Message) (proto.Message, error) {
+func (playerSessionRPC *PlayerSessionRPC) playerRequest(ctx context.Context, accountID int64, request proto.Message) (modules.ActionResult, error) {
 	size, run := modules.Prepare(request)
 	result, err := playerSessionRPC.PlayerManager.Call(ctx, accountID, size, func(task context.Context, onlinePlayer *player.Player) (any, error) {
 		return onlinePlayer.RunAction(task, run)
 	})
 	if err != nil {
-		return nil, err
+		return modules.ActionResult{}, err
 	}
-	return result.(proto.Message), nil
+	return result.(modules.ActionResult), nil
 }

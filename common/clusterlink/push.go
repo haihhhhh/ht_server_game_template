@@ -6,6 +6,7 @@ import (
 	"github.com/golang/protobuf/proto"
 	"github.com/golang/protobuf/ptypes/wrappers"
 	"github.com/haihhhhh/ht_server_frame/access"
+	"github.com/haihhhhh/ht_server_frame/protocol"
 	pb "github.com/haihhhhh/ht_server_game_template/common/protocol/generated"
 )
 
@@ -19,21 +20,31 @@ type ConnectionPush struct {
 var pushCatalog, pushCatalogErr = pb.NewProtocolCatalog()
 
 func EncodePush(binding Binding, message proto.Message) (*wrappers.BytesValue, error) {
-	if pushCatalogErr != nil {
-		return nil, pushCatalogErr
-	}
-	if nilPayload(message) || proto.Size(message) > 48*1024 {
-		return nil, access.ErrForbidden
-	}
-	id, ok := pushCatalog.MessageID(message)
-	if !ok {
-		return nil, access.ErrForbidden
-	}
-	payload, err := proto.Marshal(message)
+	packet, err := NewPushPacket(message)
 	if err != nil {
 		return nil, err
 	}
-	return Encode(ConnectionPush{Binding: binding, MessageID: id, Payload: payload})
+	return Encode(ConnectionPush{Binding: binding, MessageID: packet.MessageID, Payload: packet.Payload})
+}
+
+// NewPushPacket 在玩法仍持有消息时完成编码；随后的修改不会改变待发内容。
+func NewPushPacket(message proto.Message) (protocol.PushPacket, error) {
+	var packet protocol.PushPacket
+	if pushCatalogErr != nil {
+		return packet, pushCatalogErr
+	}
+	if nilPayload(message) || proto.Size(message) > 48*1024 {
+		return packet, access.ErrForbidden
+	}
+	id, ok := pushCatalog.MessageID(message)
+	if !ok {
+		return packet, access.ErrForbidden
+	}
+	payload, err := proto.Marshal(message)
+	if err != nil {
+		return packet, err
+	}
+	return protocol.PushPacket{MessageID: id, Payload: payload}, nil
 }
 
 func (push ConnectionPush) Message() (proto.Message, error) {

@@ -8,6 +8,7 @@ import (
 	"github.com/golang/protobuf/proto"
 	"github.com/golang/protobuf/ptypes/wrappers"
 	"github.com/haihhhhh/ht_server_frame/access"
+	"github.com/haihhhhh/ht_server_frame/protocol"
 	pb "github.com/haihhhhh/ht_server_game_template/common/protocol/generated"
 )
 
@@ -75,7 +76,7 @@ func EncodeRequest(command Command, request proto.Message) (*wrappers.BytesValue
 	return Encode(command)
 }
 
-func EncodeReply(response proto.Message) (*wrappers.BytesValue, error) {
+func EncodeReply(response proto.Message, pushes ...protocol.PushPacket) (*wrappers.BytesValue, error) {
 	if nilPayload(response) || proto.Size(response) > 48*1024 {
 		return nil, access.ErrForbidden
 	}
@@ -83,7 +84,7 @@ func EncodeReply(response proto.Message) (*wrappers.BytesValue, error) {
 	if err != nil {
 		return nil, err
 	}
-	return Encode(Reply{Payload: payload})
+	return Encode(Reply{Payload: payload, PostPushes: pushes})
 }
 
 func (r Reply) DecodeInto(response proto.Message) error {

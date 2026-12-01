@@ -124,7 +124,7 @@ func (playerSessionRPC *PlayerSessionRPC) receive(ctx context.Context, requestPa
 	if err != nil {
 		return nil, err
 	}
-	return clusterlink.EncodeReply(result)
+	return clusterlink.EncodeReply(result.Response, result.Pushes...)
 }
 
 // checkOwner 核对目标节点、请求中的分配编号和本地记录的 etcd 版本。

@@ -29,6 +29,7 @@ type PlayerTime struct {
 type PlayerComponents struct {
 	Manager
 	PlayerTime
+	ReplyPushes
 	// 每个请求开始时更新一次；组件共享这个位置，整次请求使用同一版配置。
 	Config       gamedata.Data
 	configSource *tables.Module[gamedata.Data]

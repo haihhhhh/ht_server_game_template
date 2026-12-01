@@ -42,7 +42,10 @@ func (connectionManager *Manager) ForwardPlayer(ctx context.Context, route strin
 		if action == clusterlink.Leave {
 			game.confirmed = backendTarget{}
 		}
-		return out.DecodeInto(reply)
+		if err = out.DecodeInto(reply); err != nil {
+			return err
+		}
+		return connectionManager.App.PostPush(ctx, out.PostPushes)
 	})
 }
 

@@ -8,6 +8,7 @@ import (
 	"github.com/golang/protobuf/ptypes/wrappers"
 	"github.com/haihhhhh/ht_server_frame/access"
 	"github.com/haihhhhh/ht_server_frame/placement"
+	"github.com/haihhhhh/ht_server_frame/protocol"
 )
 
 type Binding struct {
@@ -48,6 +49,7 @@ type Reply struct {
 	Assignment         *placement.Assignment `json:",omitempty"`
 	Redirect           *placement.Assignment `json:",omitempty"` // 竞争失败且尚未执行业务时返回实际归属。
 	Payload            []byte
+	PostPushes         []protocol.PushPacket `json:",omitempty"`
 	Previous           Binding
 	Current            Binding
 }

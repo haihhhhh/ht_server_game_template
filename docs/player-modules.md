@@ -22,6 +22,14 @@ func init() {
 - 在自己的 `restore.go` 登记组件。需要数据库状态时，把模型加到项目的 `Models()`，扩展 `modules.LoadData` 和 `storage.Load`，恢复函数只使用查到的数据。有初值的模块在 game 的首次进入事务里写入。空背包与新角色不能画等号，奖励发放只依据角色的首次初始化标记。[加载](../servers/game/internal/player/storage/load.go) · [新手初始数据](../servers/game/internal/player/storage/initialize.go)
 - 增删业务子包后，从模板根目录执行 `go run ./tools/moduleimports`，或运行 Build 脚本自动生成导入文件。仅修改已有子包的方法时不需重新生成导入列表。生成文件不入库。
 
+### 在一次请求的响应之后推送
+
+需要这个能力的组件嵌入 `*modules.ReplyPushes`，恢复时保存 `&components.ReplyPushes`。例如角色的 `ApplyExp` 在等级确实提高时调用 `profileModule.PostPush(&pb.LevelUpNotice{Level: level})`，背包照常返回 `UseExpItemRep`。两者随同一次内部 RPC 回到网关，网关先把响应送入原连接的 Pitaya 发送队列，再把已登记的通知依次送入该队列。[角色示例](../servers/game/internal/player/modules/profile/experience.go) · [消息流程图](business-request-flow.md)
+
+每次请求单独收集通知。请求失败、panic 或单向 Notify 都不会把推送留给下一次请求。收到响应后若原连接断开，剩余通知可能收不到，重连后用当前状态恢复。独立于响应的即时通知仍使用 `Player.Push`。
+
+附加消息必须已登记并符合内部 RPC 及网关的大小限制。业务修改后才发现推送无法编码或过大时，这次请求会返回错误，已经修改的内存仍然生效。客户端应通过 `Current` 核对状态，避免重放扣道具等操作。
+
 ## 进入、定时更新和退出
 
 `PlayerManager.load` 先选角，再通过同账号的一个 DB 任务依次查询模块数据。所有组件按依赖顺序恢复完毕后逐个执行 `AfterLoad`，检查成功才执行 `Enter`、设置就绪状态。替换连接不会重复执行 `Enter`。已有角色缺少模块行时，加载器交给组件零值和缺失标记，不重复发放五个新手道具或三次挑战机会。[恢复顺序](../servers/game/internal/player/enter.go)

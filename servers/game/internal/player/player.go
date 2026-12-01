@@ -35,9 +35,9 @@ func (onlinePlayer *Player) Push(ctx context.Context, message proto.Message) err
 }
 
 // RunAction 只在玩家循环内调用，业务动作仅接收该玩家的组件，不持有管理器。
-func (onlinePlayer *Player) RunAction(ctx context.Context, run modules.Action) (proto.Message, error) {
+func (onlinePlayer *Player) RunAction(ctx context.Context, run modules.Action) (modules.ActionResult, error) {
 	if err := onlinePlayer.components.RefreshConfig(); err != nil {
-		return nil, err
+		return modules.ActionResult{}, err
 	}
-	return run(ctx, onlinePlayer.components)
+	return onlinePlayer.components.RunAction(ctx, run)
 }

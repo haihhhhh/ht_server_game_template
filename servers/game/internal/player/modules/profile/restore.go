@@ -13,6 +13,7 @@ var Feature = modules.Register(modules.Definition{
 
 func restoreProfile(components *modules.PlayerComponents, role model.Role, data *modules.LoadData) (*Module, error) {
 	roleProfile := New(role.ID)
+	roleProfile.ReplyPushes = &components.ReplyPushes
 	roleProfile.config = &components.Config
 	roleProfile.currentState = components.Current
 	roleProfile.Restore(data.Profile, data.ProfileMissing)
