@@ -38,7 +38,7 @@ func (roleService *Service) ListRolesInZone(ctx context.Context, accountID int64
 	if err := roleService.CheckZone(zone, false); err != nil {
 		return nil, err
 	}
-	values, err := database.Query(ctx, roleService.DB, database.AccountKey(accountID), 256, func(db *gorm.DB) ([]model.Role, error) {
+	values, err := database.RunAndWait(ctx, roleService.DB, database.AccountKey(accountID), 256, func(db *gorm.DB) ([]model.Role, error) {
 		var values []model.Role
 		query := db.Where("account_id = ? AND zone = ?", accountID, zone)
 		if roleID != 0 {
@@ -66,7 +66,7 @@ func (roleService *Service) RolesInConfiguredZones(ctx context.Context, accountI
 		zoneIDs = append(zoneIDs, zone.ID)
 	}
 	limit := len(zoneIDs) * MaxRolesPerZone
-	return database.Query(ctx, roleService.DB, database.AccountKey(accountID), 256, func(db *gorm.DB) ([]model.Role, error) {
+	return database.RunAndWait(ctx, roleService.DB, database.AccountKey(accountID), 256, func(db *gorm.DB) ([]model.Role, error) {
 		var roles []model.Role
 		err := db.Select("id", "zone", "name", "status").Where("account_id = ? AND zone IN ?", accountID, zoneIDs).
 			Order("created_at,id").Limit(limit + 1).Find(&roles).Error

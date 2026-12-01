@@ -10,7 +10,7 @@ account、game、world 各自打开 MySQL 连接池和一组数据库任务队�
 
 | 入口 | 适用场景 | 完成的含义 |
 | --- | --- | --- |
-| `database.Query(ctx, service, key, size, fn)` | 登录查号、选角、加载业务数据，或要立刻使用结果的写操作 | 调用方等待结果或上下文结束。等待超时不代表正在执行的写操作一定没有生效。 |
+| `database.RunAndWait(ctx, service, key, size, fn)` | 登录查号、选角、加载业务数据，或要立刻使用结果的写操作 | 调用方等待结果或上下文结束。等待超时不代表正在执行的写操作一定没有生效。 |
 | `service.Submit(ctx, key, size, fn)` | 组件将变化副本交给后台保存 | 返回时可判断是否入队，返回的通道交付最终执行错误。已提交的后台任务有自己的执行期限。 |
 | `database.WaitForSave(ctx, lastSave, submitErr)` | 退出时等待最后一笔保存 | 返回最后一笔的结果和本次提交错误；较早批次可能已经失败。 |
 

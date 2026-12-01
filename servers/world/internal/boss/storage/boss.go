@@ -13,7 +13,7 @@ import (
 )
 
 func Load(ctx context.Context, dbService *database.Service, scope string) (model.WorldBoss, error) {
-	return database.Query(ctx, dbService, scope, 256, func(db *gorm.DB) (model.WorldBoss, error) {
+	return database.RunAndWait(ctx, dbService, scope, 256, func(db *gorm.DB) (model.WorldBoss, error) {
 		value := model.WorldBoss{
 			Scope: scope,
 			HP:    1000,

@@ -165,7 +165,7 @@ func (accountManager *AccountManager) Attach(ctx context.Context, assignment pla
 	}
 	var loaded model.Account
 	if fresh {
-		loaded, err = database.Query(ctx, accountManager.DB, database.AccountKey(accountID), 256, func(db *gorm.DB) (model.Account, error) {
+		loaded, err = database.RunAndWait(ctx, accountManager.DB, database.AccountKey(accountID), 256, func(db *gorm.DB) (model.Account, error) {
 			var value model.Account
 			err := db.First(&value, "id = ?", accountID).Error
 			return value, err

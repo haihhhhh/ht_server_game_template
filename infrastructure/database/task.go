@@ -1,4 +1,4 @@
-// 【通常无需修改｜S03】按账号等固定键选择 DB 队列；Submit 返回执行结果通道，Query 等待查询结果。回调不要再次等待本队列。
+// 【通常无需修改｜S03】按账号等固定键选择 DB 队列。Submit 返回结果通道，RunAndWait 会等待读写任务的结果。回调不要再次等待本队列。
 // 编号对照：docs/business-request-flow.md；TODO(业务扩展) 表示项目续写位置，不表示现有功能未完成。
 package database
 
@@ -50,9 +50,9 @@ func (databaseService *Service) Submit(ctx context.Context, key string, size int
 	}, size)
 }
 
-// Query 的结果通过独立通道交付，调用方超时后不再读取执行线程的可变变量。
-// 排队时已取消的查询跳过；运行中的查询同时受请求取消与队列执行超时约束。
-func Query[T any](ctx context.Context, databaseService *Service, key string, size int64, fn func(*gorm.DB) (T, error)) (T, error) {
+// RunAndWait 将读写任务放进指定队列，等待结果或上下文取消。结果通过独立通道返回。
+// 排队期间已取消的任务跳过，运行中的任务同时受请求取消和队列执行超时约束。
+func RunAndWait[T any](ctx context.Context, databaseService *Service, key string, size int64, fn func(*gorm.DB) (T, error)) (T, error) {
 	var zero T
 	if err := ctx.Err(); err != nil {
 		return zero, err

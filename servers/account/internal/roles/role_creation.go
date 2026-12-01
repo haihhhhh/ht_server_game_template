@@ -28,7 +28,7 @@ func (roleService *Service) createRole(ctx context.Context, accountID int64, zon
 	if err := roleService.CheckZone(zone, true); err != nil {
 		return nil, err
 	}
-	return database.Query(ctx, roleService.DB, database.AccountKey(accountID), int64(len(zone)+len(name))+256, func(db *gorm.DB) (*model.Role, error) {
+	return database.RunAndWait(ctx, roleService.DB, database.AccountKey(accountID), int64(len(zone)+len(name))+256, func(db *gorm.DB) (*model.Role, error) {
 		var role model.Role
 		err := db.Transaction(func(tx *gorm.DB) error {
 			// 两台 account 同时遇到首次建角时，也必须先锁同一账号，再看区内已有角色。

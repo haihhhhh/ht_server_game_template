@@ -31,7 +31,7 @@ func (accountService *Service) Find(ctx context.Context, id Identity) (*model.Ac
 	if !valid(id) {
 		return nil, ErrInvalidIdentity
 	}
-	value, err := database.Query(ctx, accountService.DB, identityKey(id), int64(len(id.Channel)+len(id.Subject))+256, func(db *gorm.DB) (*model.Account, error) {
+	value, err := database.RunAndWait(ctx, accountService.DB, identityKey(id), int64(len(id.Channel)+len(id.Subject))+256, func(db *gorm.DB) (*model.Account, error) {
 		value, queryErr := (&repository{DB: db}).Find(db.Statement.Context, id)
 		if errors.Is(queryErr, gorm.ErrRecordNotFound) {
 			return nil, nil
@@ -49,7 +49,7 @@ func (accountService *Service) Create(ctx context.Context, id Identity) (*model.
 	if !valid(id) {
 		return nil, ErrInvalidIdentity
 	}
-	return database.Query(ctx, accountService.DB, identityKey(id), int64(len(id.Channel)+len(id.Subject))+256, func(db *gorm.DB) (*model.Account, error) {
+	return database.RunAndWait(ctx, accountService.DB, identityKey(id), int64(len(id.Channel)+len(id.Subject))+256, func(db *gorm.DB) (*model.Account, error) {
 		return (&repository{
 			DB:           db,
 			BeforeCreate: accountService.BeforeCreate,
