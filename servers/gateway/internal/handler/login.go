@@ -50,7 +50,7 @@ func (accountHandler *Account) Login(ctx context.Context, req *pb.LoginReq) (*pb
 			var authenticated context.Context
 			authenticated, err = accountHandler.App.SessionContext(ctx)
 			if err == nil {
-				err = accountHandler.ConnectionManager.Bind(authenticated)
+				err = accountHandler.ConnectionManager.ConfirmBackendBindings(authenticated)
 			}
 		}
 		return &pb.LoginRep{AccountId: accountID}, errcode.Public(err)

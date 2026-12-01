@@ -41,8 +41,8 @@ func (connectionManager *Manager) ReserveConnection(id access.Identity) error {
 	return nil
 }
 
-// Bind 在登录响应前让原后端接受新连接；只换连接，不更换后端或重新加载业务状态。
-func (connectionManager *Manager) Bind(ctx context.Context) error {
+// ConfirmBackendBindings 在登录响应前让账号服务和已有归属的游戏服务确认当前连接。
+func (connectionManager *Manager) ConfirmBackendBindings(ctx context.Context) error {
 	client, err := connectionManager.current(ctx)
 	if err != nil {
 		return err
