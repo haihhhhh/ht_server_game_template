@@ -1,7 +1,7 @@
 {
   "allow_test_login": true,
   "channels": [
-    { "id": 1, "account_channel": "development" }
+    { "channel_id": 1 }
   ],
   "log": { "format": "custom", "level": "info" },
   "id_node": 1,

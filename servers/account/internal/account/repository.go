@@ -22,12 +22,12 @@ func (accountRepository *repository) Find(ctx context.Context, id Identity) (*mo
 		return nil, ErrInvalidIdentity
 	}
 	var value model.Account
-	err := accountRepository.DB.WithContext(ctx).Where("channel = ? AND subject = ?", id.Channel, id.Subject).First(&value).Error
+	err := accountRepository.DB.WithContext(ctx).Where("channel_id = ? AND subject = ?", id.ChannelID, id.Subject).First(&value).Error
 	return &value, err
 }
 
-// Create 使用数据库唯一键防止并发创建重复账号，冲突时返回已有账号。
-func (accountRepository *repository) Create(ctx context.Context, id Identity) (*model.Account, error) {
+// FindOrCreate 返回已有账号或创建新账号。并发创建同一身份时，唯一键保证最终返回同一账号。
+func (accountRepository *repository) FindOrCreate(ctx context.Context, id Identity) (*model.Account, error) {
 	if !valid(id) {
 		return nil, ErrInvalidIdentity
 	}
@@ -50,10 +50,10 @@ func (accountRepository *repository) Create(ctx context.Context, id Identity) (*
 		return nil, err
 	}
 	value := model.Account{
-		ID:      accountID,
-		Channel: id.Channel,
-		Subject: id.Subject,
-		Status:  model.Normal,
+		ID:        accountID,
+		ChannelID: id.ChannelID,
+		Subject:   id.Subject,
+		Status:    model.Normal,
 	}
 	if err = accountRepository.DB.WithContext(ctx).Clauses(clause.OnConflict{DoNothing: true}).Create(&value).Error; err != nil {
 		return nil, err

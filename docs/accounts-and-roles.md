@@ -5,7 +5,7 @@
 ## 登录与注册
 
 1. 客户端发送 `Account.Login`，每次都填写正整数 `channel_id`，并提供 `credential` 或 `username`。gateway 把请求交给 `account.Credentials.Authenticate`。account 按部署配置查找渠道，拒绝缺失或未知的渠道编号。
-2. account 按渠道和用户标识查询账号。未命中时才进入创建流程，再查一次、执行可选的 `BeforeCreate` 并使用发号器创建账号。数据库的 `(channel, subject)` 唯一索引处理并发注册。同一身份再次登录会取得同一个账号编号。
+2. account 用请求中的数字 `channel_id` 和渠道确认的用户标识 `subject` 查询账号。未命中时才进入创建流程，再查一次、执行可选的 `BeforeCreate` 并使用发号器创建账号。数据库对 `(channel_id, subject)` 建立唯一索引，同一渠道的同一用户只能注册一个账号。
 3. 仅 `normal` 状态允许登录。gateway 取得账号编号后绑定当前连接，与在线账号的负责人关联；已有 game 归属时还要更新 game 的绑定。登录不会创建角色。[在线账号管理](online-accounts.md)
 
 | 已提供的字段（均需渠道 ID） | account 如何处理 |
@@ -13,20 +13,20 @@
 | 有 `credential`，可带 `username` | 用该渠道配置的验证函数交换授权码或验证签名。函数返回渠道确认的稳定用户标识。请求包含用户名时，由该验证函数按平台规则核对。校验失败立即结束，即使开启手输登录也不回退。 |
 | 只有 `username` | 部署显式设置 `allow_test_login: true` 才接受。输入渠道内的用户标识会命中该账号，首次输入新标识按通常规则注册。 |
 
-#### 配置与已有数据
+### 配置登录渠道
 
-在 account 的 JSON 中配置 `channels`。每项的 `id` 是客户端传来的数字，`account_channel` 是账号表 `channel` 列使用的稳定值。`verifier` 填本项目在 account 启动代码里登记的验证函数名称。本机示例使用以下两项配置：
+客户端、account 的 JSON 配置和账号表共用同一个数字 `channel_id`。配置中的 `verifier` 填项目在 account 启动时登记的验证函数名。模板提供的手输登录配置如下。
 
 ```json
 {
   "allow_test_login": true,
-  "channels": [{ "id": 1, "account_channel": "development" }]
+  "channels": [{ "channel_id": 1 }]
 }
 ```
 
-例如，旧库里用 `partner` 和 `alice` 标识某个账号。导入测试库后，配置渠道 `{"id": 1002, "account_channel": "partner"}` 并启用手输登录，客户端传 `channel_id=1002` 和 `username=alice` 就能进入原账号。输入其他标识可能注册新账号。升级客户端时重新生成协议，每个 account 实例使用同一套渠道映射；修改已使用的映射会改变新请求查询的账号范围。旧配置里的 `login_mode` 应删除。
+例如，在测试环境导入一条 `channel_id=1002`、`subject=alice` 的账号后，配置渠道 1002 并启用手输登录，客户端传 `channel_id=1002` 和 `username=alice` 就能进入这个账号。使用另一个渠道编号登录时，即使也输入 `alice`，查找的也是该渠道自己的账号。
 
-正式部署关闭 `allow_test_login`（省略为关闭），为每个渠道配置已接入的验证函数。一个项目可以在同一进程里接入多个渠道；密钥由具体验证函数从该部署的密钥配置中取得。数据库渠道值和稳定用户标识按 UTF-8 字节计分别最多 32 和 191 字节，登录凭据最多 4 KiB。[账号服务启动入口](../servers/account/server.go) · [账号查询与创建](../servers/account/internal/account/repository.go)
+正式部署关闭 `allow_test_login`（省略为关闭），为每个渠道配置已接入的验证函数。验证函数从部署配置中取得密钥。渠道编号是大于零的 `uint32`，稳定用户标识最多 191 个 UTF-8 字节，登录凭据最多 4 KiB。[账号服务启动入口](../servers/account/server.go) · [账号查询与创建](../servers/account/internal/account/repository.go)
 
 注册准入回调 `BeforeCreate` 在 DB 任务中执行，可能并发调用，只做检查。发奖、调用外部服务和提交其他数据库任务应放到相应的业务流程中。
 

@@ -11,11 +11,14 @@ var ErrBanned = errors.New("account: login forbidden")
 var ErrInvalidIdentity = errors.New("account: invalid identity")
 var ErrRegistrationDenied = errors.New("account: registration denied")
 
-// Identity 对应账号表的唯一键：渠道使用服务端配置的存储名，用户标识在该渠道内唯一。
-type Identity struct{ Channel, Subject string }
+// Identity 用渠道编号和渠道内的稳定用户标识定位同一个账号。
+type Identity struct {
+	ChannelID uint32
+	Subject   string
+}
 
 func valid(id Identity) bool {
-	return validPart(id.Channel, 32) && validPart(id.Subject, 191)
+	return id.ChannelID != 0 && validPart(id.Subject, 191)
 }
 
 func validPart(value string, maxBytes int) bool {

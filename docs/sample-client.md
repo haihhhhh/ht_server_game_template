@@ -17,6 +17,6 @@ go run ./cmd/client -channel-id 1 -username alice -directory-only
 
 使用 `-url` 选另一网关，`-zone` 指定区服。例如 `bin\client.exe -channel-id 1 -username alice -url ws://127.0.0.1:3251/ -zone default -directory-only`。同一渠道内的同一个名字仍对应原账号。`-boss` 和 `-use-exp-item` 可以并用，此时先攻击，再用道具。
 
-测试正式渠道时，从客户端进程环境变量 `HT_LOGIN_CREDENTIAL` 读取平台凭证或授权码，用 `-channel-id` 指定已配置验证器的渠道，并按渠道要求添加 `-username`。测试内网用户名时将该变量留空。要继续使用以前的固定测试账号，可在开启手输登录的本机样例中运行客户端并传入 `-channel-id 1 -username local-player`。[账号登录方式](accounts-and-roles.md)
+测试正式渠道时，从客户端进程环境变量 `HT_LOGIN_CREDENTIAL` 读取平台凭证或授权码，用 `-channel-id` 指定已配置验证器的渠道，并按渠道要求添加 `-username`。内网手输登录时将该变量留空，客户端传入数字渠道编号和该渠道内的用户标识。[账号登录方式](accounts-and-roles.md)
 
 客户端按请求序号对应响应，遇到主动推送则显示消息类型并继续等响应。业务错误打印服务端返回的错误码，本次运行随即结束。Leave 返回选角后示例程序会关闭 WebSocket；这次断开才触发账号下线。源码见 [cmd/client/main.go](../cmd/client/main.go)。

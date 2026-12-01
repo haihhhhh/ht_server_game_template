@@ -6,6 +6,8 @@ account、game、world 各自打开 MySQL 连接池和一组数据库任务队�
 
 服务开始接收请求前，`database.Open` 在同一条数据库连接上取得 MySQL 命名锁，再按 `Models()` 清单逐个执行 GORM `AutoMigrate`。多个进程使用同一数据库时串行迁移。获取锁最多等 5 秒；未取得锁或任一模型迁移失败都会使启动返回错误。此前已成功执行的 MySQL DDL 可能已生效。增加模型时在共享清单登记一次；需要转换存量业务数据的改动应另行处理。[模型清单](../common/model/database/models.go) · [启动迁移](../infrastructure/database/schema.go)
 
+账号表用数字渠道编号 `channel_id` 和渠道用户标识 `subject` 组成唯一索引。旧开发库若仍使用字符串渠道，可改用一个空库，启动服务时会按当前模型自动建表。
+
 ## 排队与读取结果
 
 | 入口 | 适用场景 | 完成的含义 |

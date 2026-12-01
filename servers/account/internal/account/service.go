@@ -4,8 +4,8 @@ package account
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
+	"strconv"
 
 	"github.com/haihhhhh/ht_server_frame/idgen"
 	model "github.com/haihhhhh/ht_server_game_template/common/model/database"
@@ -21,17 +21,16 @@ type Service struct {
 	BeforeCreate func(context.Context, Identity) error
 }
 
-// 渠道与主体构成创建前的稳定身份；使用结构编码避免字符串拼接碰撞。
+// 查号和建号使用同一队列键。数字渠道编号与后面的完整用户标识用冒号分隔。
 func identityKey(id Identity) string {
-	b, _ := json.Marshal(id)
-	return "identity:" + string(b)
+	return "identity:" + strconv.FormatUint(uint64(id.ChannelID), 10) + ":" + id.Subject
 }
 
 func (accountService *Service) Find(ctx context.Context, id Identity) (*model.Account, error) {
 	if !valid(id) {
 		return nil, ErrInvalidIdentity
 	}
-	value, err := database.RunAndWait(ctx, accountService.DB, identityKey(id), int64(len(id.Channel)+len(id.Subject))+256, func(db *gorm.DB) (*model.Account, error) {
+	value, err := database.RunAndWait(ctx, accountService.DB, identityKey(id), int64(len(id.Subject))+256, func(db *gorm.DB) (*model.Account, error) {
 		value, queryErr := (&repository{DB: db}).Find(db.Statement.Context, id)
 		if errors.Is(queryErr, gorm.ErrRecordNotFound) {
 			return nil, nil
@@ -45,16 +44,17 @@ func (accountService *Service) Find(ctx context.Context, id Identity) (*model.Ac
 	return value, err
 }
 
-func (accountService *Service) Create(ctx context.Context, id Identity) (*model.Account, error) {
+// FindOrCreate 按渠道身份取回或创建账号。调用成功也可能返回另一次登录已创建的账号。
+func (accountService *Service) FindOrCreate(ctx context.Context, id Identity) (*model.Account, error) {
 	if !valid(id) {
 		return nil, ErrInvalidIdentity
 	}
-	return database.RunAndWait(ctx, accountService.DB, identityKey(id), int64(len(id.Channel)+len(id.Subject))+256, func(db *gorm.DB) (*model.Account, error) {
+	return database.RunAndWait(ctx, accountService.DB, identityKey(id), int64(len(id.Subject))+256, func(db *gorm.DB) (*model.Account, error) {
 		return (&repository{
 			DB:           db,
 			BeforeCreate: accountService.BeforeCreate,
 			IDGenerator:  accountService.IDGenerator,
-		}).Create(db.Statement.Context, id)
+		}).FindOrCreate(db.Statement.Context, id)
 	})
 }
 
@@ -71,7 +71,7 @@ func (accountService *Service) Login(ctx context.Context, channelID uint32, user
 	}
 	value, err := accountService.Find(ctx, id)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		value, err = accountService.Create(ctx, id)
+		value, err = accountService.FindOrCreate(ctx, id)
 	}
 	if err != nil {
 		return 0, err

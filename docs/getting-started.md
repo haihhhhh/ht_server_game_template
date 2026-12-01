@@ -41,7 +41,7 @@ sh scripts/Build.sh
 - 启动 NATS 和 etcd。模板样例使用 `nats://127.0.0.1:14222` 和 `http://127.0.0.1:12379`。Windows 开发环境可先按框架指南生成配置并手工启动 etcd，再用模板配置启动有四个服务用户的 NATS。[本机 etcd 步骤](https://github.com/haihhhhh/ht_server_frame/blob/master/docs/implementation/local-services.md) · [模板 NATS 配置](nats.md)
 - 在 MySQL 创建业务库，例如 `CREATE DATABASE ht_game_dev CHARACTER SET utf8mb4 COLLATE utf8mb4_bin;`。将 `configs/account.json`、`game.json`、`world.json` 分别复制为同目录下的 `account.local.json`、`game.local.json`、`world.local.json`。在三个副本的 `mysql_dsn` 中分别填写各服务可访问的地址、凭据和相同的业务库名。各数据库用户需要相应的 DDL 和读写权限。[连接串格式](service-config.md#配置各服务的-mysql-地址)
 - 各服务须使用同一环境的 NATS、etcd 和 `prefix`。每个服务进程单独设置 `HT_NATS_USER` 为服务名、`HT_NATS_PASSWORD` 为其在 NATS 上的密码。
-- 本机账号配置开启 `allow_test_login`，并将渠道编号 1 映射到原来的 `development` 账号。示例客户端用 `-channel-id 1 -username alice` 登录，首次输入新名字时创建账号。测试正式数据副本或对接平台的配置见[账号登录方式](accounts-and-roles.md)。
+- 本机账号配置开启 `allow_test_login` 并启用渠道 1。示例客户端用 `-channel-id 1 -username alice` 登录，首次在这个渠道输入新名字时创建账号。测试正式数据副本或对接平台的配置见[账号登录方式](accounts-and-roles.md)。
 - 确认 `account` 和 `game` 的 `id_node` 不重复。样例分别使用 1 和 2，其他发号进程也要分配独立编号。见[配置说明](service-config.md)。
 
 ## 运行
