@@ -40,7 +40,7 @@ func (challengeModule *Module) Restore(data model.PlayerChallenge, missing bool)
 }
 func (*Module) Enter(time.Time) {}
 func (*Module) Leave(time.Time) {}
-func (challengeModule *Module) Accepted() {
+func (challengeModule *Module) OnSaveQueued() {
 	challengeModule.dirty = false
 }
 func (challengeModule *Module) Snapshot() *modules.Save {

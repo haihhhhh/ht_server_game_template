@@ -47,7 +47,7 @@ func (profileModule *Module) Restore(data model.PlayerProfile, missing bool) {
 }
 func (*Module) Enter(time.Time) {}
 func (*Module) Leave(time.Time) {}
-func (profileModule *Module) Accepted() {
+func (profileModule *Module) OnSaveQueued() {
 	profileModule.acceptedData = profileModule.data
 	profileModule.acceptedName = profileModule.role.Name
 }

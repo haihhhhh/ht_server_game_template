@@ -79,7 +79,7 @@ flowchart TD
     P["profile.Module.Snapshot<br/>复制变化的角色资料和经验"]
     O["online_stats 等其他组件<br/>有变化时提供自己的副本"]
     D["S03 database.Service.Submit<br/>按 AccountKey 选择本进程的固定队列"]
-    A["入队成功后调用 Accepted<br/>清除本次变化标记，不代表落库成功"]
+    A["入队成功后调用 OnSaveQueued<br/>清除本次变化标记，不代表落库成功"]
     Q["S04 persistence.Queue 执行任务<br/>依次调用各副本的 Write"]
     DB[("GORM / MySQL")]
     T --> S

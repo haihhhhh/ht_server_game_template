@@ -18,7 +18,7 @@ func init() {
 
 ## 增加一个业务子包
 
-- 在 `modules/<业务名>/` 下定义组件，实现 `Name`、`AfterLoad`、`Enter`、`Leave`、`Snapshot`、`Accepted`。需要周期执行的组件额外实现 `Tick(time.Time)`；需要出现在整体同步中的组件实现 `FillClientState(*pb.PlayerState)`。[接口定义](../servers/game/internal/player/modules/module.go)
+- 在 `modules/<业务名>/` 下定义组件，实现 `Name`、`AfterLoad`、`Enter`、`Leave`、`Snapshot`、`OnSaveQueued`。需要周期执行的组件额外实现 `Tick(time.Time)`；需要出现在整体同步中的组件实现 `FillClientState(*pb.PlayerState)`。[接口定义](../servers/game/internal/player/modules/module.go)
 - 在自己的 `restore.go` 登记组件。需要数据库状态时，把模型加到项目的 `Models()`，扩展 `modules.LoadData` 和 `storage.Load`，恢复函数只使用查到的数据。有初值的模块在 game 的首次进入事务里写入。空背包与新角色不能画等号，奖励发放只依据角色的首次初始化标记。[加载](../servers/game/internal/player/storage/load.go) · [新手初始数据](../servers/game/internal/player/storage/initialize.go)
 - 增删业务子包后，从模板根目录执行 `go run ./tools/moduleimports`，或运行 Build 脚本自动生成导入文件。仅修改已有子包的方法时不需重新生成导入列表。生成文件不入库。
 
@@ -33,4 +33,4 @@ func init() {
 
 业务日期使用传给回调的时刻或恢复时取得的 `components.BusinessNow`；统计在线多久使用 `components.OnlineDuration()`。GM 调整业务时钟不会改变 Tick 或保存的真实间隔。慢请求跨过多个 Tick 时只执行一次，不逐次补跑。[玩家调度](../servers/game/internal/player/tick.go)
 
-周期保存和退出均通过 `Snapshot` 收集变化，没有变化就返回 `nil`。每份任务只需提供使用**独立副本**的 `Write`；变长的字符串、批量条目等通过 `ExtraBytes` 补充估算。保存入口按每个非空快照 128 字节加额外估算计数。接受入队后调用 `Accepted`；入队失败保留变化，写库失败记日志。不同模块可能只有一部分写入成功。下线先等循环停止，再执行离开回调、提交剩余变化，并等待该玩家最后一笔已提交任务，最多 5 秒。[保存入口](../servers/game/internal/player/storage/save.go)
+周期保存和退出均通过 `Snapshot` 收集变化，没有变化就返回 `nil`。每份任务只需提供使用**独立副本**的 `Write`；变长的字符串、批量条目等通过 `ExtraBytes` 补充估算。保存入口按每个非空快照 128 字节加额外估算计数。任务成功入队后调用 `OnSaveQueued`，模块据此清除本次变化标记。入队失败则保留变化，后续写库失败会记录日志。不同模块可能只有一部分写入成功。下线先等循环停止，再执行离开回调、提交剩余变化，并等待该玩家最后一笔已提交任务，最多 5 秒。[保存入口](../servers/game/internal/player/storage/save.go)

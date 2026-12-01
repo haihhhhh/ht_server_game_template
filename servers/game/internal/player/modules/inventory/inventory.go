@@ -166,6 +166,6 @@ func (inventoryModule *Module) Snapshot() *modules.Save {
 		},
 	}
 }
-func (inventoryModule *Module) Accepted() {
+func (inventoryModule *Module) OnSaveQueued() {
 	clear(inventoryModule.previousCounts)
 }

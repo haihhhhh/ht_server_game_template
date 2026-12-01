@@ -47,7 +47,7 @@ func (onlineStatsModule *Module) Tick(_ time.Time) {
 func (onlineStatsModule *Module) Leave(now time.Time) {
 	onlineStatsModule.Tick(now)
 }
-func (onlineStatsModule *Module) Accepted() {
+func (onlineStatsModule *Module) OnSaveQueued() {
 	onlineStatsModule.acceptedData = onlineStatsModule.data
 }
 func (onlineStatsModule *Module) Snapshot() *modules.Save {

@@ -61,7 +61,7 @@ func (saver *Saver) SubmitChanges(dbService *database.Service, accountID, roleID
 	saver.LastSubmitted = done
 	log.Debug("玩家保存已入队", "component", "player", "stage", "enqueue", "modules", len(jobs))
 	for _, module := range changed {
-		module.Accepted()
+		module.OnSaveQueued()
 	}
 	return nil
 }

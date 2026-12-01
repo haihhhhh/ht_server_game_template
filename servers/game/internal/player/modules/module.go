@@ -19,8 +19,8 @@ type Module interface {
 	Leave(businessNow time.Time)
 	// TODO(业务扩展)【S02、S04】：只复制上次入队后发生的变化，无变化时返回 nil。定期保存和下线共用此方法。
 	Snapshot() *Save
-	// 通常只清除本次变化标记：表示保存任务已入队，不表示写库成功。
-	Accepted()
+	// OnSaveQueued 在保存任务进入队列后调用，用于清除本次变化标记。写库结果由保存服务另行返回。
+	OnSaveQueued()
 }
 
 // TODO(业务扩展)：需要定时执行的组件实现 Tick(time.Time)，装配后会在玩家循环中自动调用。
