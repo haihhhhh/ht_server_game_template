@@ -60,33 +60,37 @@ func New(dir string) (*tables.Module[Data], error) {
 		MaxFiles:      32,
 		MaxFileBytes:  1 << 20,
 		MaxTotalBytes: 4 << 20,
-		Decode: func(ctx context.Context, files map[string][]byte) (Data, error) {
-			loaded, err := generated.NewTables(func(name string) ([]map[string]interface{}, error) {
-				if err := ctx.Err(); err != nil {
-					return nil, err
-				}
-				var rows []map[string]interface{}
-				err := json.Unmarshal(files[name+".json"], &rows)
-				return rows, err
-			})
-			if err != nil {
-				return Data{}, err
-			}
-			if len(loaded.TbText.GetDataList()) != len(loaded.TbText.GetDataMap()) {
-				return Data{}, errors.New("duplicate text ID")
-			}
-			if len(loaded.TbItem.GetDataList()) != len(loaded.TbItem.GetDataMap()) {
-				return Data{}, errors.New("duplicate item ID")
-			}
-			return Data{raw: loaded, levels: sortedLevels(loaded.TbLevel)}, nil
-		},
-		Validate: func(_ context.Context, data Data) error {
-			if welcome, _ := data.Text("welcome"); welcome == "" {
-				return errors.New("welcome text missing")
-			}
-			return data.ValidateGameplay()
-		},
+		Decode:        decodeTables,
+		Validate:      validateTables,
 		// Data 只暴露只读查询。复制入口即可共享整版配置。
 		Clone: func(data Data) Data { return data },
 	})
+}
+
+func decodeTables(ctx context.Context, files map[string][]byte) (Data, error) {
+	loaded, err := generated.NewTables(func(name string) ([]map[string]interface{}, error) {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		var rows []map[string]interface{}
+		err := json.Unmarshal(files[name+".json"], &rows)
+		return rows, err
+	})
+	if err != nil {
+		return Data{}, err
+	}
+	if len(loaded.TbText.GetDataList()) != len(loaded.TbText.GetDataMap()) {
+		return Data{}, errors.New("duplicate text ID")
+	}
+	if len(loaded.TbItem.GetDataList()) != len(loaded.TbItem.GetDataMap()) {
+		return Data{}, errors.New("duplicate item ID")
+	}
+	return Data{raw: loaded, levels: sortedLevels(loaded.TbLevel)}, nil
+}
+
+func validateTables(_ context.Context, data Data) error {
+	if welcome, _ := data.Text("welcome"); welcome == "" {
+		return errors.New("welcome text missing")
+	}
+	return data.ValidateGameplay()
 }
