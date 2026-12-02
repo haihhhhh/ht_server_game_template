@@ -63,7 +63,9 @@ func Register[T interface {
 	return Feature[T]{slot: slot, name: definition.Name}
 }
 
-var ordered = sync.OnceValues(func() ([]factory, error) {
+var ordered = sync.OnceValues(orderFactories)
+
+func orderFactories() ([]factory, error) {
 	pending := append([]factory(nil), factories...)
 	sort.Slice(pending, func(i, j int) bool { return pending[i].Name < pending[j].Name })
 	seen := map[string]bool{"": true}
@@ -88,4 +90,4 @@ var ordered = sync.OnceValues(func() ([]factory, error) {
 		pending = append(pending[:next], pending[next+1:]...)
 	}
 	return result, nil
-})
+}
