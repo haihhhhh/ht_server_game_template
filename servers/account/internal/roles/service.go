@@ -7,6 +7,7 @@ import (
 
 	"github.com/haihhhhh/ht_server_frame/access"
 	"github.com/haihhhhh/ht_server_frame/idgen"
+	"github.com/haihhhhh/ht_server_game_template/common/errcode"
 	model "github.com/haihhhhh/ht_server_game_template/common/model/database"
 	"github.com/haihhhhh/ht_server_game_template/infrastructure/database"
 	"gorm.io/gorm"
@@ -21,22 +22,36 @@ type Service struct {
 	Zones       []Zone
 }
 
-func (roleService *Service) CheckZone(id string, entering bool) error {
-	for _, z := range roleService.Zones {
-		if z.ID == id && (!entering || z.Open) {
-			return nil
-		}
-	}
-	return access.ErrForbidden
-}
-
-// ListRolesInZone 按账号和区服查询角色档案。roleID 非零时只查指定角色。
+// ListRolesInZone 返回选服页可见的角色，包括已关闭区服中的角色和已禁用的角色。
 func (roleService *Service) ListRolesInZone(ctx context.Context, accountID int64, zone string, roleID int64) ([]model.Role, error) {
-	if accountID <= 0 || roleID < 0 {
+	if _, exists := roleService.findZone(zone); !exists {
 		return nil, access.ErrForbidden
 	}
-	if err := roleService.CheckZone(zone, false); err != nil {
+	return roleService.queryRolesInZone(ctx, accountID, zone, roleID)
+}
+
+// CheckGameEntry 要求区服已开放。未指定角色时只检查区服，选角或建档由后续进入流程处理。
+func (roleService *Service) CheckGameEntry(ctx context.Context, accountID int64, zone string, roleID int64) (*model.Role, error) {
+	if err := roleService.requireOpenZone(zone); err != nil {
 		return nil, err
+	}
+	if roleID == 0 {
+		return nil, nil
+	}
+	roles, err := roleService.queryRolesInZone(ctx, accountID, zone, roleID)
+	if err != nil {
+		return nil, err
+	}
+	if len(roles) != 1 || roles[0].Status != model.Normal {
+		return nil, errcode.RoleForbidden()
+	}
+	return &roles[0], nil
+}
+
+// queryRolesInZone 只访问当前账号在指定区服的角色。roleID 非零时只读取该角色。
+func (roleService *Service) queryRolesInZone(ctx context.Context, accountID int64, zone string, roleID int64) ([]model.Role, error) {
+	if accountID <= 0 || roleID < 0 {
+		return nil, access.ErrForbidden
 	}
 	values, err := database.RunAndWait(ctx, roleService.DB, database.AccountKey(accountID), 256, func(db *gorm.DB) ([]model.Role, error) {
 		var values []model.Role

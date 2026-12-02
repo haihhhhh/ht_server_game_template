@@ -5,6 +5,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/haihhhhh/ht_server_frame/access"
 )
 
 // Zone 是逻辑区，不绑定某个 game 进程或端口。
@@ -12,6 +14,23 @@ type Zone struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
 	Open bool   `json:"open"`
+}
+
+func (roleService *Service) findZone(id string) (Zone, bool) {
+	for _, zone := range roleService.Zones {
+		if zone.ID == id {
+			return zone, true
+		}
+	}
+	return Zone{}, false
+}
+
+func (roleService *Service) requireOpenZone(id string) error {
+	zone, exists := roleService.findZone(id)
+	if !exists || !zone.Open {
+		return access.ErrForbidden
+	}
+	return nil
 }
 
 func ValidText(s string, max int) bool {

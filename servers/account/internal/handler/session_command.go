@@ -8,7 +8,6 @@ import (
 	"github.com/haihhhhh/ht_server_frame/access"
 	"github.com/haihhhhh/ht_server_frame/app"
 	"github.com/haihhhhh/ht_server_game_template/common/clusterlink"
-	"github.com/haihhhhh/ht_server_game_template/common/errcode"
 	model "github.com/haihhhhh/ht_server_game_template/common/model/database"
 	pb "github.com/haihhhhh/ht_server_game_template/common/protocol/generated"
 	"github.com/haihhhhh/ht_server_game_template/servers/account/internal/account"
@@ -71,25 +70,26 @@ func (accountsHandler *AccountSessionRPC) executeSessionCommand(ctx context.Cont
 			return nil, resolveErr
 		}
 		return &pb.CreateRoleRep{Role: roleInfo(role)}, nil
-	case clusterlink.ListRolesInZone, clusterlink.CheckGameEntry:
+	case clusterlink.ListRolesInZone:
 		req := request.(*pb.EnterReq)
-		entering := command.Action == clusterlink.CheckGameEntry
-		if err = accountsHandler.RoleService.CheckZone(req.Zone, entering); err != nil {
-			return nil, err
-		}
-		reply := &pb.ListRolesRep{}
-		if entering && req.RoleId == 0 {
-			return reply, nil
-		}
 		roles, queryErr := accountsHandler.RoleService.ListRolesInZone(ctx, accountID, req.Zone, req.RoleId)
 		if queryErr != nil {
 			return nil, queryErr
 		}
-		if entering && (len(roles) != 1 || roles[0].Status != model.Normal) {
-			return nil, errcode.RoleForbidden()
-		}
+		reply := &pb.ListRolesRep{}
 		for i := range roles {
 			reply.Roles = append(reply.Roles, roleInfo(&roles[i]))
+		}
+		return reply, nil
+	case clusterlink.CheckGameEntry:
+		req := request.(*pb.EnterReq)
+		role, entryErr := accountsHandler.RoleService.CheckGameEntry(ctx, accountID, req.Zone, req.RoleId)
+		if entryErr != nil {
+			return nil, entryErr
+		}
+		reply := &pb.ListRolesRep{}
+		if role != nil {
+			reply.Roles = append(reply.Roles, roleInfo(role))
 		}
 		return reply, nil
 	default:
