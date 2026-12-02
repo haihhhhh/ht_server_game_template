@@ -5,7 +5,7 @@
 ## 登录与注册
 
 1. 客户端发送 `Account.Login`，每次都填写正整数 `channel_id`，并提供 `credential` 或 `username`。gateway 把请求交给 `account.Credentials.Authenticate`。account 按部署配置查找渠道，拒绝缺失或未知的渠道编号。
-2. account 用请求中的数字 `channel_id` 和渠道确认的用户标识 `subject` 查询账号。未命中时才进入创建流程，再查一次、执行可选的 `BeforeCreate` 并使用发号器创建账号。数据库对 `(channel_id, subject)` 建立唯一索引，同一渠道的同一用户只能注册一个账号。
+2. account 在一个 DB 队列任务里，按 `(channel_id, subject)` 查找账号。已有账号直接返回；首次登录才执行可选的注册检查 `BeforeCreate`、生成账号 ID 并写库。数据库对渠道和用户标识的组合设有唯一索引。写入后按这个组合回读，即使两个 account 节点同时注册，也会拿到同一个账号 ID。
 3. 仅 `normal` 状态允许登录。gateway 取得账号编号后绑定当前连接，与在线账号的负责人关联；已有 game 归属时还要更新 game 的绑定。登录不会创建角色。[在线账号管理](online-accounts.md)
 
 | 已提供的字段（均需渠道 ID） | account 如何处理 |

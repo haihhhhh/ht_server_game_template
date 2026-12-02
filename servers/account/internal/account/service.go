@@ -38,7 +38,7 @@ func (accountService *Service) Find(ctx context.Context, id Identity) (*model.Ac
 		return value, queryErr
 	})
 	if err == nil && value == nil {
-		// 查询已正常完成；在队列外保留 Find 的未命中语义，供登录决定是否创建。
+		// 查无账号是正常查询结果，在队列外告知调用方，避免记为 DB 任务失败。
 		return nil, gorm.ErrRecordNotFound
 	}
 	return value, err
@@ -69,10 +69,7 @@ func (accountService *Service) Login(ctx context.Context, channelID uint32, user
 	if err != nil {
 		return 0, err
 	}
-	value, err := accountService.Find(ctx, id)
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		value, err = accountService.FindOrCreate(ctx, id)
-	}
+	value, err := accountService.FindOrCreate(ctx, id)
 	if err != nil {
 		return 0, err
 	}
