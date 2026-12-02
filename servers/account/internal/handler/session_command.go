@@ -11,6 +11,7 @@ import (
 	model "github.com/haihhhhh/ht_server_game_template/common/model/database"
 	pb "github.com/haihhhhh/ht_server_game_template/common/protocol/generated"
 	"github.com/haihhhhh/ht_server_game_template/servers/account/internal/account"
+	"github.com/haihhhhh/ht_server_game_template/servers/account/internal/roles"
 )
 
 // HandleSessionCommand 接收网关发给当前账号的选服、建角和连接检查请求。
@@ -56,7 +57,11 @@ func (accountsHandler *AccountSessionRPC) executeSessionCommand(ctx context.Cont
 		// 账号队列已经核对绑定和账号状态，只需确认成功。
 		return nil, nil
 	case clusterlink.ListZonesWithRoles:
-		return accountsHandler.listZonesWithRoles(ctx, accountID)
+		roleRows, queryErr := accountsHandler.RoleService.RolesInConfiguredZones(ctx, accountID)
+		if queryErr != nil {
+			return nil, queryErr
+		}
+		return zoneListReply(accountsHandler.RoleService.Zones, roleRows), nil
 	case clusterlink.CreateRole:
 		req := request.(*pb.CreateRoleReq)
 		role, createErr := accountsHandler.RoleService.CreateRole(ctx, accountID, req.Zone, req.Name)
@@ -97,18 +102,14 @@ func roleInfo(role *model.Role) *pb.RoleInfo {
 	return &pb.RoleInfo{Id: role.ID, Zone: role.Zone, Name: role.Name, Status: role.Status}
 }
 
-func (accountsHandler *AccountSessionRPC) listZonesWithRoles(ctx context.Context, accountID int64) (*pb.ListZonesRep, error) {
-	roles, err := accountsHandler.RoleService.RolesInConfiguredZones(ctx, accountID)
-	if err != nil {
-		return nil, err
-	}
+func zoneListReply(zones []roles.Zone, roleRows []model.Role) *pb.ListZonesRep {
 	rolesByZone := make(map[string][]*pb.RoleInfo)
-	for i := range roles {
-		role := &roles[i]
+	for i := range roleRows {
+		role := &roleRows[i]
 		rolesByZone[role.Zone] = append(rolesByZone[role.Zone], roleInfo(role))
 	}
 	out := new(pb.ListZonesRep)
-	for _, zone := range accountsHandler.RoleService.Zones {
+	for _, zone := range zones {
 		out.Zones = append(out.Zones, &pb.ZoneInfo{
 			Id:    zone.ID,
 			Name:  zone.Name,
@@ -116,5 +117,5 @@ func (accountsHandler *AccountSessionRPC) listZonesWithRoles(ctx context.Context
 			Roles: rolesByZone[zone.ID],
 		})
 	}
-	return out, nil
+	return out
 }
