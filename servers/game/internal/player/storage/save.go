@@ -5,6 +5,7 @@ package storage
 import (
 	"context"
 	"errors"
+	"log/slog"
 
 	"github.com/haihhhhh/ht_server_frame/observability"
 	"github.com/haihhhhh/ht_server_game_template/infrastructure/database"
@@ -20,48 +21,56 @@ type Saver struct {
 	LastSubmitted <-chan error
 }
 
+type componentSnapshot struct {
+	name string
+	save *modules.Save
+}
+
 // SubmitChanges 在定期保存和下线时都只收集变化；final 仅用于标记下线日志。
 func (saver *Saver) SubmitChanges(dbService *database.Service, accountID, roleID int64, playerModules []modules.Module, final bool) error {
-	jobs := make([]*modules.Save, 0, len(playerModules))
+	snapshots := make([]componentSnapshot, 0, len(playerModules))
 	changed := make([]modules.Module, 0, len(playerModules))
-	names := make([]string, 0, len(playerModules))
 	var size int64
 	for _, module := range playerModules {
 		if job := module.Snapshot(); job != nil {
-			jobs = append(jobs, job)
+			snapshots = append(snapshots, componentSnapshot{name: module.Name(), save: job})
 			changed = append(changed, module)
-			names = append(names, module.Name())
 			size += snapshotBaseBytes + int64(max(0, job.ExtraBytes))
 		}
 	}
-	if len(jobs) == 0 {
+	if len(snapshots) == 0 {
 		return nil
 	}
 	batch := observability.RequestContext(context.Background())
 	log := observability.Logger(batch).With("role_id", roleID, "final", final)
 	done, err := dbService.Submit(batch, database.AccountKey(accountID), size, func(db *gorm.DB) error {
-		var failures []error
-		for i, job := range jobs {
-			if err := job.Write(db); err != nil {
-				failures = append(failures, err)
-				log.Error("Player component save failed", "component", names[i], "stage", "write", "kind", "database_error")
-			}
-		}
-		if len(failures) > 0 {
-			log.Error("One or more player modules failed to save", "component", "player", "stage", "write", "failed_modules", len(failures))
-			return errors.New("Player: module save failed")
-		}
-		log.Debug("Player save completed", "component", "player", "stage", "write", "modules", len(jobs))
-		return nil
+		return writeSnapshots(db, log, snapshots)
 	})
 	if err != nil {
 		log.Error("Failed to enqueue player save", "component", "player", "stage", "enqueue", "kind", "queue_rejected")
 		return err
 	}
 	saver.LastSubmitted = done
-	log.Debug("Player save queued", "component", "player", "stage", "enqueue", "modules", len(jobs))
+	log.Debug("Player save queued", "component", "player", "stage", "enqueue", "modules", len(snapshots))
 	for _, module := range changed {
 		module.OnSaveQueued()
 	}
+	return nil
+}
+
+// DB 队列只接收快照，不访问仍在玩家循环内使用的组件。
+func writeSnapshots(db *gorm.DB, log *slog.Logger, snapshots []componentSnapshot) error {
+	failed := 0
+	for _, snapshot := range snapshots {
+		if err := snapshot.save.Write(db); err != nil {
+			failed++
+			log.Error("Player component save failed", "component", snapshot.name, "stage", "write", "kind", "database_error")
+		}
+	}
+	if failed > 0 {
+		log.Error("One or more player modules failed to save", "component", "player", "stage", "write", "failed_modules", failed)
+		return errors.New("Player: module save failed")
+	}
+	log.Debug("Player save completed", "component", "player", "stage", "write", "modules", len(snapshots))
 	return nil
 }

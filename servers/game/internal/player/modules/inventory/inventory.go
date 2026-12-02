@@ -150,22 +150,27 @@ func (inventoryModule *Module) Snapshot() *modules.Save {
 	return &modules.Save{
 		ExtraBytes: (len(rows) + len(removed)) * estimatedBytesPerItemChange,
 		Write: func(db *gorm.DB) error {
-			var failures []error
-			if len(rows) > 0 {
-				// 保有的道具种类受 MaxKinds 限制，最多一条批量新增或更新。
-				if err := db.Clauses(clause.OnConflict{DoUpdates: clause.AssignmentColumns([]string{"count"})}).Create(&rows).Error; err != nil {
-					failures = append(failures, err)
-				}
-			}
-			for ids := range slices.Chunk(removed, MaxKinds) {
-				if err := db.Where("role_id = ? AND item_id IN ?", roleID, ids).Delete(&model.PlayerItem{}).Error; err != nil {
-					failures = append(failures, err)
-				}
-			}
-			return errors.Join(failures...)
+			return writeItemChanges(db, roleID, rows, removed)
 		},
 	}
 }
+
+func writeItemChanges(db *gorm.DB, roleID int64, rows []model.PlayerItem, removed []int32) error {
+	var failures []error
+	if len(rows) > 0 {
+		// 保有的道具种类受 MaxKinds 限制，最多一条批量新增或更新。
+		if err := db.Clauses(clause.OnConflict{DoUpdates: clause.AssignmentColumns([]string{"count"})}).Create(&rows).Error; err != nil {
+			failures = append(failures, err)
+		}
+	}
+	for ids := range slices.Chunk(removed, MaxKinds) {
+		if err := db.Where("role_id = ? AND item_id IN ?", roleID, ids).Delete(&model.PlayerItem{}).Error; err != nil {
+			failures = append(failures, err)
+		}
+	}
+	return errors.Join(failures...)
+}
+
 func (inventoryModule *Module) OnSaveQueued() {
 	clear(inventoryModule.previousCounts)
 }
