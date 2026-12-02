@@ -51,12 +51,7 @@ func (connectionManager *Manager) ConfirmBackendBindings(ctx context.Context) er
 	if !client.login.CompareAndSwap(loginReserved, loginInProgress) {
 		return access.ErrDuplicate
 	}
-	err = client.slot.inTurn(ctx, func() error {
-		if connectionManager.findConnection(client.binding.Identity) != client {
-			return access.ErrUnauthenticated
-		}
-		return connectionManager.bindBackends(ctx, client)
-	})
+	err = connectionManager.bindBackends(ctx, client)
 	if err != nil {
 		_ = connectionManager.App.CloseClientConnection(ctx)
 	}
@@ -64,6 +59,11 @@ func (connectionManager *Manager) ConfirmBackendBindings(ctx context.Context) er
 }
 
 func (connectionManager *Manager) bindBackends(ctx context.Context, entry *connection) error {
+	if err := connectionManager.acquireCurrentTurn(ctx, entry); err != nil {
+		return err
+	}
+	defer entry.slot.releaseTurn()
+
 	entry.binding.Gateway = connectionManager.App.ServerID()
 	// 上一条连接可能在换绑回包前被顶掉。先处理未确认的目标，再允许本次发送。
 	if err := entry.slot.closePending(ctx, notifyBackend(connectionManager.App.RPCSessionClosed)); err != nil {
@@ -73,7 +73,7 @@ func (connectionManager *Manager) bindBackends(ctx context.Context, entry *conne
 	if err != nil {
 		return err
 	}
-	previousGame, err := connectionManager.attachGame(ctx, entry, false)
+	previousGame, err := connectionManager.attachGame(ctx, entry, resumeExistingGame)
 	if err != nil {
 		return err
 	}

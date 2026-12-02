@@ -19,34 +19,41 @@ func (connectionManager *Manager) ForwardPlayer(ctx context.Context, route strin
 	if !action.IsGame() || action == clusterlink.Attach || action == clusterlink.Disconnect {
 		return access.ErrForbidden
 	}
-	return connectionManager.withReadyConnection(ctx, func(client *connection) error {
-		if action == clusterlink.Enter {
-			enter, validRequest := req.(*pb.EnterReq)
-			entered, validReply := reply.(*pb.EnterRep)
-			if !validRequest || !validReply {
-				return access.ErrForbidden
-			}
-			return connectionManager.enterRole(ctx, client, enter, entered)
+	client, err := connectionManager.acquireReadyConnection(ctx)
+	if err != nil {
+		return err
+	}
+	defer client.slot.releaseTurn()
+	return connectionManager.forwardPlayerAction(ctx, client, action, req, reply)
+}
+
+func (connectionManager *Manager) forwardPlayerAction(ctx context.Context, client *connection, action clusterlink.Action, req, reply proto.Message) error {
+	if action == clusterlink.Enter {
+		enter, validRequest := req.(*pb.EnterReq)
+		entered, validReply := reply.(*pb.EnterRep)
+		if !validRequest || !validReply {
+			return access.ErrForbidden
 		}
-		if action == clusterlink.Leave {
-			client.enteredRole = false
-		}
-		game := &client.slot.game
-		if game.confirmed.binding != client.binding {
-			return errors.New("player: enter a role first")
-		}
-		out, err := connectionManager.send(ctx, client, action, req)
-		if err != nil {
-			return err
-		}
-		if action == clusterlink.Leave {
-			game.confirmed = backendTarget{}
-		}
-		if err = out.DecodeInto(reply); err != nil {
-			return err
-		}
-		return connectionManager.App.PostPush(ctx, out.PostPushes)
-	})
+		return connectionManager.enterRole(ctx, client, enter, entered)
+	}
+	if action == clusterlink.Leave {
+		client.enteredRole = false
+	}
+	game := &client.slot.game
+	if game.confirmed.binding != client.binding {
+		return errors.New("player: enter a role first")
+	}
+	out, err := connectionManager.send(ctx, client, action, req)
+	if err != nil {
+		return err
+	}
+	if action == clusterlink.Leave {
+		game.confirmed = backendTarget{}
+	}
+	if err = out.DecodeInto(reply); err != nil {
+		return err
+	}
+	return connectionManager.App.PostPush(ctx, out.PostPushes)
 }
 
 func (connectionManager *Manager) enterRole(ctx context.Context, client *connection, req *pb.EnterReq, reply *pb.EnterRep) error {
@@ -61,7 +68,7 @@ func (connectionManager *Manager) enterRole(ctx context.Context, client *connect
 	if err != nil {
 		return err
 	}
-	if _, err = connectionManager.attachGame(ctx, client, true); err != nil {
+	if _, err = connectionManager.attachGame(ctx, client, allocateGameIfMissing); err != nil {
 		return err
 	}
 	out, err := connectionManager.send(ctx, client, clusterlink.Enter, req)

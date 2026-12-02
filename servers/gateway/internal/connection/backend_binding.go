@@ -55,14 +55,21 @@ func (connectionManager *Manager) attachAccount(ctx context.Context, client *con
 	return reply.Previous, nil
 }
 
+type gameAttachMode bool
+
+const (
+	resumeExistingGame    gameAttachMode = false
+	allocateGameIfMissing gameAttachMode = true
+)
+
 // attachGame 在重登时恢复已有 game 绑定，只有进入角色时才为没有归属的玩家分配节点。
-func (connectionManager *Manager) attachGame(ctx context.Context, client *connection, enteringRole bool) (clusterlink.Binding, error) {
+func (connectionManager *Manager) attachGame(ctx context.Context, client *connection, mode gameAttachMode) (clusterlink.Binding, error) {
 	if _, err := access.FromContext(ctx); err != nil {
 		return clusterlink.Binding{}, err
 	}
 	game := &client.slot.game
 	alreadyBound := game.confirmed.binding == client.binding
-	if alreadyBound && !enteringRole {
+	if alreadyBound && mode == resumeExistingGame {
 		return clusterlink.Binding{}, nil
 	}
 	if game.pending.assignment.AllocationID != "" {
@@ -83,7 +90,7 @@ func (connectionManager *Manager) attachGame(ctx context.Context, client *connec
 	}
 	if !found {
 		game.confirmed = backendTarget{}
-		if !enteringRole {
+		if mode == resumeExistingGame {
 			return clusterlink.Binding{}, nil
 		}
 		assigned, err = clusterlink.SelectCandidate(connectionManager.App, "game", accountUID)

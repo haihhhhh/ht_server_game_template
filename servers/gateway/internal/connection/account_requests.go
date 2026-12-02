@@ -12,18 +12,24 @@ import (
 
 func (connectionManager *Manager) ListZonesWithRoles(ctx context.Context, req *pb.ListZonesReq) (*pb.ListZonesRep, error) {
 	reply := new(pb.ListZonesRep)
-	err := connectionManager.withReadyConnection(ctx, func(client *connection) error {
-		return connectionManager.callBoundAccount(ctx, client, clusterlink.ListZonesWithRoles, req, reply)
-	})
+	err := connectionManager.callAccountInTurn(ctx, clusterlink.ListZonesWithRoles, req, reply)
 	return reply, err
 }
 
 func (connectionManager *Manager) CreateRole(ctx context.Context, req *pb.CreateRoleReq) (*pb.CreateRoleRep, error) {
 	reply := new(pb.CreateRoleRep)
-	err := connectionManager.withReadyConnection(ctx, func(client *connection) error {
-		return connectionManager.callBoundAccount(ctx, client, clusterlink.CreateRole, req, reply)
-	})
+	err := connectionManager.callAccountInTurn(ctx, clusterlink.CreateRole, req, reply)
 	return reply, err
+}
+
+// 客户端发起的独立请求在这里排队。轮到该账号并确认连接仍有效后，才发给 account。
+func (connectionManager *Manager) callAccountInTurn(ctx context.Context, action clusterlink.Action, req, reply proto.Message) error {
+	client, err := connectionManager.acquireReadyConnection(ctx)
+	if err != nil {
+		return err
+	}
+	defer client.slot.releaseTurn()
+	return connectionManager.callBoundAccount(ctx, client, action, req, reply)
 }
 
 func (connectionManager *Manager) checkAccountBinding(ctx context.Context, client *connection) error {

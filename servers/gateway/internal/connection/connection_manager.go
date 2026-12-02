@@ -83,21 +83,31 @@ func (connectionManager *Manager) Close() error {
 	return connectionManager.Drain(context.Background())
 }
 
-// withReadyConnection 串行处理同一条已登录连接的请求，下线通知等当前转发结束后再发送。
-func (connectionManager *Manager) withReadyConnection(ctx context.Context, handle func(*connection) error) error {
+// acquireReadyConnection 等轮到该账号后复核连接。成功后由调用方用 defer 归还执行位置。
+func (connectionManager *Manager) acquireReadyConnection(ctx context.Context) (*connection, error) {
 	client, err := connectionManager.current(ctx)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if client.login.Load() != loginReady {
+		return nil, access.ErrUnauthenticated
+	}
+	if err = connectionManager.acquireCurrentTurn(ctx, client); err != nil {
+		return nil, err
+	}
+	return client, nil
+}
+
+// 登录换绑和普通请求都要防止排队时被顶号。只有成功返回时，调用方才持有位置。
+func (connectionManager *Manager) acquireCurrentTurn(ctx context.Context, client *connection) error {
+	if err := client.slot.acquireTurn(ctx); err != nil {
+		return err
+	}
+	if connectionManager.findConnection(client.binding.Identity) != client {
+		client.slot.releaseTurn()
 		return access.ErrUnauthenticated
 	}
-	return client.slot.inTurn(ctx, func() error {
-		if connectionManager.findConnection(client.binding.Identity) != client {
-			return access.ErrUnauthenticated
-		}
-		return handle(client)
-	})
+	return nil
 }
 
 func (connectionManager *Manager) current(ctx context.Context) (*connection, error) {
@@ -131,15 +141,20 @@ func (connectionManager *Manager) matchesConnection(binding clusterlink.Binding)
 	return client != nil && binding.Token != "" && client.binding.Token == binding.Token
 }
 
-func (slot *accountEntry) inTurn(ctx context.Context, run func() error) error {
+func (slot *accountEntry) acquireTurn(ctx context.Context) error {
 	select {
 	case slot.turn <- struct{}{}:
-		defer func() { <-slot.turn }()
 	case <-ctx.Done():
 		return ctx.Err()
 	}
+	// 位置空出与请求取消可能同时发生。
 	if err := ctx.Err(); err != nil {
+		slot.releaseTurn()
 		return err
 	}
-	return run()
+	return nil
+}
+
+func (slot *accountEntry) releaseTurn() {
+	<-slot.turn
 }
