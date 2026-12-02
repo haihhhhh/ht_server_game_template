@@ -31,7 +31,7 @@ func (accountService *Service) Find(ctx context.Context, id Identity) (*model.Ac
 		return nil, ErrInvalidIdentity
 	}
 	value, err := database.RunAndWait(ctx, accountService.DB, identityKey(id), int64(len(id.Subject))+256, func(db *gorm.DB) (*model.Account, error) {
-		value, queryErr := (&repository{DB: db}).Find(db.Statement.Context, id)
+		value, queryErr := (&repository{DB: db}).Find(id)
 		if errors.Is(queryErr, gorm.ErrRecordNotFound) {
 			return nil, nil
 		}
@@ -54,7 +54,7 @@ func (accountService *Service) FindOrCreate(ctx context.Context, id Identity) (*
 			DB:           db,
 			BeforeCreate: accountService.BeforeCreate,
 			IDGenerator:  accountService.IDGenerator,
-		}).FindOrCreate(db.Statement.Context, id)
+		}).FindOrCreate(id)
 	})
 }
 

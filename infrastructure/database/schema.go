@@ -14,11 +14,11 @@ import (
 func migrateTables(ctx context.Context, db *gorm.DB, models []any) error {
 	// 同一数据库的服务依次迁移；锁属于连接，因此获取、迁移和释放必须使用同一条连接。
 	return db.WithContext(ctx).Connection(func(connection *gorm.DB) error {
-		return migrateOnConnection(ctx, connection, models)
+		return migrateOnConnection(connection, models)
 	})
 }
 
-func migrateOnConnection(ctx context.Context, connection *gorm.DB, models []any) (migrationErr error) {
+func migrateOnConnection(connection *gorm.DB, models []any) (migrationErr error) {
 	// 复用物理连接，不复用上一条查询的 SQL 和条件。
 	connection = connection.Session(&gorm.Session{NewDB: true})
 	var lockName string
@@ -50,5 +50,5 @@ func migrateOnConnection(ctx context.Context, connection *gorm.DB, models []any)
 			return fmt.Errorf("migrate table for %T: %w", tableModel, err)
 		}
 	}
-	return ctx.Err()
+	return connection.Statement.Context.Err()
 }

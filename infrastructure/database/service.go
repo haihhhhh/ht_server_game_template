@@ -106,8 +106,8 @@ func (databaseService *Service) drainAndClosePool() {
 			databaseService.closeErr = errors.New("database: close panic")
 		}
 	}()
-	for _, q := range databaseService.queues {
-		_ = q.Close(context.Background())
+	for _, queue := range databaseService.queues {
+		<-queue.BeginClose()
 	}
 	pool, err := databaseService.db.DB()
 	if err == nil {

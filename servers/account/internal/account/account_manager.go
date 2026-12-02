@@ -175,12 +175,12 @@ func (accountManager *AccountManager) Attach(ctx context.Context, assignment pla
 			return clusterlink.Reply{}, err
 		}
 	}
-	out, err := accountEntry.loop.Call(ctx, assignment.Scope, 512, func(_ context.Context, onlineAccount *Account) (any, error) {
+	out, err := accountEntry.loop.Call(ctx, assignment.Scope, 512, func(task context.Context, onlineAccount *Account) (any, error) {
 		if fresh {
 			onlineAccount.data = loaded
 			onlineAccount.submittedStatus = loaded.Status
 		}
-		return accountManager.applyConnectionBinding(ctx, accountEntry, onlineAccount, binding, owner.Revision)
+		return accountManager.applyConnectionBinding(task, accountEntry, onlineAccount, binding, owner.Revision)
 	})
 	if fresh {
 		if err != nil {

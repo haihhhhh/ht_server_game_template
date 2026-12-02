@@ -17,28 +17,28 @@ type repository struct {
 }
 
 // Find 只查询；不存在时返回 gorm.ErrRecordNotFound，不创建账号。
-func (accountRepository *repository) Find(ctx context.Context, id Identity) (*model.Account, error) {
+func (accountRepository *repository) Find(id Identity) (*model.Account, error) {
 	if !valid(id) {
 		return nil, ErrInvalidIdentity
 	}
 	var value model.Account
-	err := accountRepository.DB.WithContext(ctx).Where("channel_id = ? AND subject = ?", id.ChannelID, id.Subject).First(&value).Error
+	err := accountRepository.DB.Where("channel_id = ? AND subject = ?", id.ChannelID, id.Subject).First(&value).Error
 	return &value, err
 }
 
 // FindOrCreate 返回已有账号或创建新账号。并发创建同一身份时，唯一键保证最终返回同一账号。
-func (accountRepository *repository) FindOrCreate(ctx context.Context, id Identity) (*model.Account, error) {
+func (accountRepository *repository) FindOrCreate(id Identity) (*model.Account, error) {
 	if !valid(id) {
 		return nil, ErrInvalidIdentity
 	}
 	// 重复创建返回原账号；准入只针对尚不存在的身份，不改变普通查询语义。
-	if existing, err := accountRepository.Find(ctx, id); err == nil {
+	if existing, err := accountRepository.Find(id); err == nil {
 		return existing, nil
 	} else if !errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, err
 	}
 	if accountRepository.BeforeCreate != nil {
-		if err := accountRepository.BeforeCreate(ctx, id); err != nil {
+		if err := accountRepository.BeforeCreate(accountRepository.DB.Statement.Context, id); err != nil {
 			return nil, err
 		}
 	}
@@ -55,8 +55,8 @@ func (accountRepository *repository) FindOrCreate(ctx context.Context, id Identi
 		Subject:   id.Subject,
 		Status:    model.Normal,
 	}
-	if err = accountRepository.DB.WithContext(ctx).Clauses(clause.OnConflict{DoNothing: true}).Create(&value).Error; err != nil {
+	if err = accountRepository.DB.Clauses(clause.OnConflict{DoNothing: true}).Create(&value).Error; err != nil {
 		return nil, err
 	}
-	return accountRepository.Find(ctx, id)
+	return accountRepository.Find(id)
 }
