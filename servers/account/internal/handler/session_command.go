@@ -53,7 +53,8 @@ func (accountsHandler *AccountSessionRPC) executeSessionCommand(ctx context.Cont
 	}
 	switch command.Action {
 	case clusterlink.CheckAccountBinding:
-		return &pb.ListRolesRep{}, nil
+		// 账号队列已经核对绑定和账号状态，只需确认成功。
+		return nil, nil
 	case clusterlink.ListZonesWithRoles:
 		return accountsHandler.listZonesWithRoles(ctx, accountID)
 	case clusterlink.CreateRole:

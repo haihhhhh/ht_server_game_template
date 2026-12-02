@@ -37,7 +37,7 @@ func (action Action) newRequest() (proto.Message, error) {
 		request = new(pb.EnterReq)
 	case CreateRole:
 		request = new(pb.CreateRoleReq)
-	case Current, CheckAccountBinding:
+	case Current:
 		request = new(pb.CurrentReq)
 	case ListZonesWithRoles:
 		request = new(pb.ListZonesReq)
@@ -49,7 +49,7 @@ func (action Action) newRequest() (proto.Message, error) {
 		request = new(pb.AttackBossReq)
 	case UseExpItem:
 		request = new(pb.UseExpItemReq)
-	case Attach, Disconnect:
+	case Attach, Disconnect, CheckAccountBinding:
 		return nil, nil
 	default:
 		request = pb.NewPlayerForwardRequest(string(action))
@@ -62,11 +62,17 @@ func (action Action) newRequest() (proto.Message, error) {
 
 // EncodeRequest 保留信封中的身份与归属信息，只负责业务数据编码。
 func EncodeRequest(command Command, request proto.Message) (*wrappers.BytesValue, error) {
-	if nilPayload(request) || proto.Size(request) > 48*1024 {
-		return nil, access.ErrForbidden
-	}
 	expected, err := command.Action.newRequest()
-	if err != nil || expected == nil || proto.MessageName(expected) != proto.MessageName(request) {
+	if err != nil {
+		return nil, err
+	}
+	if expected == nil {
+		if request != nil || len(command.Payload) != 0 {
+			return nil, access.ErrForbidden
+		}
+		return Encode(command)
+	}
+	if nilPayload(request) || proto.MessageName(expected) != proto.MessageName(request) || proto.Size(request) > 48*1024 {
 		return nil, access.ErrForbidden
 	}
 	command.Payload, err = proto.Marshal(request)

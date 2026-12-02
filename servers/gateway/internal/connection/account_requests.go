@@ -33,7 +33,7 @@ func (connectionManager *Manager) callAccountInTurn(ctx context.Context, action 
 }
 
 func (connectionManager *Manager) checkAccountBinding(ctx context.Context, client *connection) error {
-	return connectionManager.callBoundAccount(ctx, client, clusterlink.CheckAccountBinding, new(pb.CurrentReq), new(pb.ListRolesRep))
+	return connectionManager.callBoundAccount(ctx, client, clusterlink.CheckAccountBinding, nil, nil)
 }
 
 func (connectionManager *Manager) checkGameEntry(ctx context.Context, client *connection, req *pb.EnterReq) error {
