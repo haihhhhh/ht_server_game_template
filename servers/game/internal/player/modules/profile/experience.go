@@ -4,15 +4,14 @@ package profile
 
 import (
 	"errors"
+
 	pb "github.com/haihhhhh/ht_server_game_template/common/protocol/generated"
 )
 
 // MaxExperience 是存档数值安全界限；实际玩法上限来自本次等级配置。
 const MaxExperience int64 = 1000000000000
-const maxPreferencesBytes = 4096
 
 var ErrExperience = errors.New("profile: experience out of range")
-var ErrPreferencesTooLong = errors.New("profile: preferences too large")
 
 func (profileModule *Module) Experience() int64 {
 	return profileModule.data.Experience
@@ -22,6 +21,7 @@ func (profileModule *Module) Experience() int64 {
 func (profileModule *Module) Level() int64 {
 	return profileModule.config.LevelForExp(profileModule.data.Experience)
 }
+
 func (profileModule *Module) PrepareAddExp(amount int64) (int64, error) {
 	limit := profileModule.config.MaxExperience()
 	if amount <= 0 || amount > limit || profileModule.data.Experience > limit-amount {
@@ -37,11 +37,4 @@ func (profileModule *Module) ApplyExp(total int64) {
 	if level := profileModule.Level(); level > previousLevel {
 		profileModule.PostPush(&pb.LevelUpNotice{Level: level})
 	}
-}
-func (profileModule *Module) SetPreferences(value string) error {
-	if len(value) > maxPreferencesBytes {
-		return ErrPreferencesTooLong
-	}
-	profileModule.data.Preferences = value
-	return nil
 }
