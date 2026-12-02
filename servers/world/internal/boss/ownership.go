@@ -61,22 +61,7 @@ func (bossService *Service) prepare(ctx context.Context, candidate placement.Ass
 		if failure != nil {
 			err = errors.New("world: boss preparation panicked")
 		}
-		bossService.mu.Lock()
-		if bossService.closing && state != nil {
-			// 准备结束时已开始停服，尚未开放攻击；撤销候选即可，无需保存未修改的血量。
-			owner, err = placement.Assignment{}, execution.ErrStopped
-		}
-		pending.owner, pending.err = owner, err
-		if err != nil {
-			go bossService.releaseFailedClaim(candidate, pending)
-		} else {
-			if state != nil {
-				bossService.states[candidate.Scope] = state
-			}
-			delete(bossService.preparing, candidate.Scope)
-			close(pending.done)
-		}
-		bossService.mu.Unlock()
+		owner, err = bossService.finishPreparation(candidate, pending, state, owner, err)
 		if failure != nil {
 			panic(failure)
 		}
@@ -95,6 +80,27 @@ func (bossService *Service) prepare(ctx context.Context, candidate placement.Ass
 		return placement.Assignment{}, err
 	}
 	state = &bossState{data: value, assignment: owner}
+	return owner, nil
+}
+
+// 准备成功才开放攻击；失败保留条目，等待后台撤销本次候选。
+func (bossService *Service) finishPreparation(candidate placement.Assignment, pending *bossClaim, state *bossState, owner placement.Assignment, err error) (placement.Assignment, error) {
+	bossService.mu.Lock()
+	defer bossService.mu.Unlock()
+	if bossService.closing && state != nil {
+		// 准备结束时已开始停服，尚未开放攻击；撤销候选即可，无需保存未修改的血量。
+		owner, err = placement.Assignment{}, execution.ErrStopped
+	}
+	pending.owner, pending.err = owner, err
+	if err != nil {
+		go bossService.releaseFailedClaim(candidate, pending)
+		return owner, err
+	}
+	if state != nil {
+		bossService.states[candidate.Scope] = state
+	}
+	delete(bossService.preparing, candidate.Scope)
+	close(pending.done)
 	return owner, nil
 }
 
