@@ -10,11 +10,11 @@
 
 ```go
 func init() {
-    modules.RegisterAction(Feature, (*Module).HandleUseExpItem)
+    modules.RegisterLocalAction(Feature, (*Module).HandleUseExpItem)
 }
 ```
 
-新增普通协议时，在协议仓声明 Req/Rep，重新生成网关转发，再参照这个登记写自己的组件方法。玩家请求统一按 Protobuf 编码大小加 128 字节估算入队占用。独立查询、扣道具、改经验等本地操作可以直接调用；需要远端调用的方法传递请求上下文以保留取消与截止时间。
+新增普通协议时，在协议仓声明 Req/Rep，重新生成网关转发。只读写玩家内存的处理器用 `RegisterLocalAction` 登记，方法只接收请求。需要查库或调用其他服务时用 `RegisterAction`，方法接收 `ctx` 和请求，例如[挑战世界 Boss](../servers/game/internal/player/modules/challenge/world_boss.go)。两种写法都在同一玩家队列执行，按 Protobuf 编码大小加 128 字节估算入队占用。
 
 ## 增加一个业务子包
 

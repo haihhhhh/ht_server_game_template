@@ -42,7 +42,7 @@ NATS 把内部 RPC 发往节点，etcd 提供节点发现和归属记录，业�
 
 1. 在协议源 `game.proto` 定义请求和响应，把它们加入消息目录，在 `Player` 服务中声明 RPC。响应只返回此次操作相关的当前值。[协议约定](protocol-replies.md)
 2. 在模板根目录运行 `scripts/Generate-Protocol.bat` 或 `sh scripts/Generate-Protocol.sh`。生成的 `PlayerForwarder` 经 gateway 转发到角色所在的 game，生成文件不放业务代码。
-3. 在自己的业务包登记组件方法。参照 [inventory/action.go](../servers/game/internal/player/modules/inventory/action.go) 的 `modules.RegisterAction(Feature, (*Module).HandleUseExpItem)`。分发器在该玩家循环中取得组件实例，方法直接使用自己的字段和已装配的依赖。
+3. 在自己的业务包登记组件方法。背包只改内存，用 `modules.RegisterLocalAction(Feature, (*Module).HandleUseExpItem)`，方法直接接收请求。需要等待 DB 或 RPC 的玩法用 `RegisterAction` 接收本次请求的 `ctx`。分发器在玩家循环中取得组件实例。[背包入口](../servers/game/internal/player/modules/inventory/action.go) · [挑战 Boss 入口](../servers/game/internal/player/modules/challenge/world_boss.go)
 4. 在同包内实现玩法。背包先检查库存和使用条件，调用角色组件检查能否增加经验，再在同一次回调内扣道具、加经验。返回专用 Rep。[道具方法](../servers/game/internal/player/modules/inventory/use_exp_item.go) · [编号流程图](business-request-flow.md)
 
 新增的是整个业务包时，在 `modules/<业务名>/restore.go` 登记恢复函数。增删包后运行 `go run ./tools/moduleimports` 或 Build 脚本。新建通用入口或需要登录前工作的接口时，另外考虑服务注册和准入。普通玩家玩法不需要手写网关转发或增加内部指令枚举。

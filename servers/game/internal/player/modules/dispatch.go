@@ -18,7 +18,14 @@ type handler func(context.Context, *PlayerComponents, proto.Message) (proto.Mess
 
 var handlers = make(map[reflect.Type]handler)
 
-// TODO(业务扩展)：用 RegisterAction(Feature, (*Module).方法名) 登记组件方法。
+// RegisterLocalAction 登记只读写当前玩家内存的玩法，业务方法只接收协议请求。
+func RegisterLocalAction[T Module, Q proto.Message, R proto.Message](feature Feature[T], run func(T, Q) (R, error)) {
+	RegisterAction(feature, func(module T, _ context.Context, request Q) (R, error) {
+		return run(module, request)
+	})
+}
+
+// RegisterAction 登记需要请求上下文的玩法，例如请求世界 Boss 服务。
 // 分发层在玩家循环内取得当前玩家的组件，业务方法直接使用接收者和已装配依赖。
 func RegisterAction[T Module, Q proto.Message, R proto.Message](feature Feature[T], run func(T, context.Context, Q) (R, error)) {
 	key := reflect.TypeOf((*Q)(nil)).Elem()
