@@ -57,24 +57,9 @@ func Run(serviceType string, baseConfig config.Base, build func(*Resources) (*ap
 	}
 	started, stopped := false, false
 	defer func() {
-		if started && !stopped {
-			// 收尾未确认时不拆除后台任务依赖，保留节点占用；最终由进程退出回收。
-			return
+		if closeErr := resources.closeAfterRun(started, stopped); closeErr != nil {
+			runErr = errors.Join(runErr, closeErr)
 		}
-		if resources.Clock != nil {
-			resources.Clock.Close()
-		}
-		if !started {
-			resources.closeUnstarted()
-		}
-		if resources.idGenerator != nil {
-			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-			if closeErr := resources.idGenerator.Close(ctx); closeErr != nil {
-				runErr = errors.Join(runErr, closeErr)
-			}
-			cancel()
-		}
-		resources.closeDiscovery()
 	}()
 	if err = resources.openClock(baseConfig); err != nil {
 		return err
@@ -105,6 +90,28 @@ func Run(serviceType string, baseConfig config.Base, build func(*Resources) (*ap
 	stopped = err == nil
 	return err
 }
+
+func (resources *Resources) closeAfterRun(started, stopped bool) error {
+	if started && !stopped {
+		// 收尾未确认时不拆除后台任务依赖，保留节点占用；最终由进程退出回收。
+		return nil
+	}
+	if resources.Clock != nil {
+		resources.Clock.Close()
+	}
+	if !started {
+		resources.closeUnstarted()
+	}
+	var closeErr error
+	if resources.idGenerator != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		closeErr = resources.idGenerator.Close(ctx)
+		cancel()
+	}
+	resources.closeDiscovery()
+	return closeErr
+}
+
 func NewApp(serviceType, address string, baseConfig config.Base, resources *Resources, entries ...host.Entry) (*app.App, error) {
 	if resources.DB != nil {
 		entries = append(entries, host.Entry{

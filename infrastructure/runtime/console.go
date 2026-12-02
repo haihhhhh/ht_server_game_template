@@ -22,24 +22,7 @@ func console(application *app.App, resources *Resources) error {
 	defer cancel()
 	logger := resources.Logger.With("component", "console")
 	lines := make(chan string)
-	go func() {
-		defer close(lines)
-		defer func() {
-			if recover() != nil {
-				logging.Panic("console")
-				cancel()
-			}
-		}()
-		scanner := bufio.NewScanner(os.Stdin)
-		scanner.Buffer(make([]byte, 1024), 4096)
-		for scanner.Scan() {
-			select {
-			case lines <- scanner.Text():
-			case <-stop.Done():
-				return
-			}
-		}
-	}()
+	go readConsoleCommands(stop, cancel, lines)
 	logger.Info("Commands: status | clock [offset <duration> | set <RFC3339 time> | reset] | reload-tables <config bundle directory> | stop (graceful shutdown)")
 	for {
 		select {
@@ -85,6 +68,26 @@ func console(application *app.App, resources *Resources) error {
 		}
 	}
 }
+
+func readConsoleCommands(stop context.Context, cancel context.CancelFunc, lines chan<- string) {
+	defer close(lines)
+	defer func() {
+		if recover() != nil {
+			logging.Panic("console")
+			cancel()
+		}
+	}()
+	scanner := bufio.NewScanner(os.Stdin)
+	scanner.Buffer(make([]byte, 1024), 4096)
+	for scanner.Scan() {
+		select {
+		case lines <- scanner.Text():
+		case <-stop.Done():
+			return
+		}
+	}
+}
+
 func stopServer(application *app.App, resources *Resources) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
