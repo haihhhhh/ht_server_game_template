@@ -21,19 +21,21 @@ type CredentialRPC struct {
 
 // Authenticate 仅注册为内部 RPC；服务认证由 NATS 完成，此时尚无玩家登录身份。
 func (credentialsHandler *CredentialRPC) Authenticate(ctx context.Context, req *pb.LoginReq) (*pb.LoginRep, error) {
-	return app.HandleRequest(ctx, credentialsHandler.App, "Credentials.Authenticate", app.NoSessionRequired, req, func(ctx context.Context, req *pb.LoginReq) (*pb.LoginRep, error) {
-		if req == nil {
-			return nil, access.ErrUnauthenticated
-		}
-		accountID, err := credentialsHandler.AccountService.Login(ctx, req.ChannelId, req.Username, req.Credential)
-		switch {
-		case errors.Is(err, account.ErrBanned):
-			err = perror.NewError(errors.New("GAME-ACCOUNT-BANNED"), "GAME-ACCOUNT-BANNED")
-		case errors.Is(err, account.ErrRegistrationDenied):
-			err = perror.NewError(errors.New("GAME-REGISTRATION-DENIED"), "GAME-REGISTRATION-DENIED")
-		case errors.Is(err, account.ErrInvalidIdentity):
-			err = access.ErrUnauthenticated
-		}
-		return &pb.LoginRep{AccountId: accountID}, err
-	})
+	return app.HandleRequest(ctx, credentialsHandler.App, "Credentials.Authenticate", app.NoSessionRequired, req, credentialsHandler.authenticateLogin)
+}
+
+func (credentialsHandler *CredentialRPC) authenticateLogin(ctx context.Context, req *pb.LoginReq) (*pb.LoginRep, error) {
+	if req == nil {
+		return nil, access.ErrUnauthenticated
+	}
+	accountID, err := credentialsHandler.AccountService.Login(ctx, req.ChannelId, req.Username, req.Credential)
+	switch {
+	case errors.Is(err, account.ErrBanned):
+		err = perror.NewError(errors.New("GAME-ACCOUNT-BANNED"), "GAME-ACCOUNT-BANNED")
+	case errors.Is(err, account.ErrRegistrationDenied):
+		err = perror.NewError(errors.New("GAME-REGISTRATION-DENIED"), "GAME-REGISTRATION-DENIED")
+	case errors.Is(err, account.ErrInvalidIdentity):
+		err = access.ErrUnauthenticated
+	}
+	return &pb.LoginRep{AccountId: accountID}, err
 }

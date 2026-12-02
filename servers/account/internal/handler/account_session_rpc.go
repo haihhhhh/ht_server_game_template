@@ -23,37 +23,41 @@ type AccountSessionRPC struct {
 	RoleService          *roles.Service
 }
 
-func (accountsHandler *AccountSessionRPC) Attach(ctx context.Context, q *wrappers.BytesValue) (*wrappers.BytesValue, error) {
-	return app.HandleRequest(ctx, accountsHandler.App, "Accounts.Attach", app.OnlineRPCSession, q, func(ctx context.Context, q *wrappers.BytesValue) (*wrappers.BytesValue, error) {
-		command, binding, err := readAccountCommand(ctx, q)
-		if err != nil {
-			return nil, err
-		}
-		assignment := placement.Assignment{
-			Scope:        binding.Identity.UserID,
-			ServerID:     accountsHandler.App.ServerID(),
-			AllocationID: command.Allocation,
-		}
-		reply, err := accountsHandler.AccountManager.Attach(ctx, assignment, binding, command.Claim)
-		if err != nil {
-			return nil, errcode.Public(err)
-		}
-		return clusterlink.Encode(reply)
-	})
+func (accountsHandler *AccountSessionRPC) Attach(ctx context.Context, requestPacket *wrappers.BytesValue) (*wrappers.BytesValue, error) {
+	return app.HandleRequest(ctx, accountsHandler.App, "Accounts.Attach", app.OnlineRPCSession, requestPacket, accountsHandler.attachAccount)
 }
 
-func (accountsHandler *AccountSessionRPC) Closed(ctx context.Context, q *wrappers.BytesValue) (*wrappers.BytesValue, error) {
-	return app.HandleRequest(ctx, accountsHandler.App, "Accounts.Closed", app.DisconnectRPCSession, q, func(ctx context.Context, q *wrappers.BytesValue) (*wrappers.BytesValue, error) {
-		command, binding, err := readAccountCommand(ctx, q)
-		if err != nil {
-			return nil, err
-		}
-		if command.Claim || command.Action != clusterlink.Disconnect {
-			return nil, access.ErrForbidden
-		}
-		err = accountsHandler.AccountManager.Disconnect(ctx, command.Allocation, binding)
-		return &wrappers.BytesValue{}, err
-	})
+func (accountsHandler *AccountSessionRPC) attachAccount(ctx context.Context, requestPacket *wrappers.BytesValue) (*wrappers.BytesValue, error) {
+	command, binding, err := readAccountCommand(ctx, requestPacket)
+	if err != nil {
+		return nil, err
+	}
+	assignment := placement.Assignment{
+		Scope:        binding.Identity.UserID,
+		ServerID:     accountsHandler.App.ServerID(),
+		AllocationID: command.Allocation,
+	}
+	reply, err := accountsHandler.AccountManager.Attach(ctx, assignment, binding, command.Claim)
+	if err != nil {
+		return nil, errcode.Public(err)
+	}
+	return clusterlink.Encode(reply)
+}
+
+func (accountsHandler *AccountSessionRPC) Closed(ctx context.Context, requestPacket *wrappers.BytesValue) (*wrappers.BytesValue, error) {
+	return app.HandleRequest(ctx, accountsHandler.App, "Accounts.Closed", app.DisconnectRPCSession, requestPacket, accountsHandler.disconnectAccount)
+}
+
+func (accountsHandler *AccountSessionRPC) disconnectAccount(ctx context.Context, requestPacket *wrappers.BytesValue) (*wrappers.BytesValue, error) {
+	command, binding, err := readAccountCommand(ctx, requestPacket)
+	if err != nil {
+		return nil, err
+	}
+	if command.Claim || command.Action != clusterlink.Disconnect {
+		return nil, access.ErrForbidden
+	}
+	err = accountsHandler.AccountManager.Disconnect(ctx, command.Allocation, binding)
+	return &wrappers.BytesValue{}, err
 }
 
 func (accountsHandler *AccountSessionRPC) readOwnedCommand(ctx context.Context, q *wrappers.BytesValue) (clusterlink.Command, clusterlink.Binding, error) {

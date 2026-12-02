@@ -29,31 +29,34 @@ func (accountManager *AccountManager) beginRelease(accountID int64, accountEntry
 	accountEntry.leaving = true
 	accountManager.mu.Unlock()
 	accountEntry.loop.BeginStop()
-	go func() {
-		defer func() {
-			if recover() != nil {
-				slog.Error("Account logout task panicked",
-					"component", "account", "account_id", accountID,
-					"kind", "panic", "stack", string(debug.Stack()))
-			}
-		}()
-		// 停服可能遇到正在申请归属的首次登录。等结果明确后再决定是否操作 etcd。
-		accountEntry.op.Lock()
-		releaseOnExit := accountEntry.releaseOnExit
-		accountEntry.op.Unlock()
-		// 必须先等旧业务实际停止，才能释放归属并允许重新加载。
-		_ = accountEntry.loop.Stop(context.Background())
-		if !releaseOnExit {
-			accountManager.removeSlot(accountID, accountEntry)
-			return
-		}
-		defer accountManager.releaseOwnership(accountID, accountEntry)
-		if err := accountManager.saveBeforeRelease(accountID, accountEntry); err != nil {
-			slog.Error("Account logout save unconfirmed; proceeding with ownership release",
-				"component", "account", "stage", "leave", "account_id", accountID)
+	go accountManager.finishRelease(accountID, accountEntry)
+	return true
+}
+
+// finishRelease 独立于断线 RPC 运行，等账号循环结束，再处理最后保存和归属释放。
+func (accountManager *AccountManager) finishRelease(accountID int64, accountEntry *accountSlot) {
+	defer func() {
+		if recover() != nil {
+			slog.Error("Account logout task panicked",
+				"component", "account", "account_id", accountID,
+				"kind", "panic", "stack", string(debug.Stack()))
 		}
 	}()
-	return true
+	// 停服可能遇到正在申请归属的首次登录。等结果明确后再决定是否操作 etcd。
+	accountEntry.op.Lock()
+	releaseOnExit := accountEntry.releaseOnExit
+	accountEntry.op.Unlock()
+	// 必须先等旧业务实际停止，才能释放归属并允许重新加载。
+	_ = accountEntry.loop.Stop(context.Background())
+	if !releaseOnExit {
+		accountManager.removeSlot(accountID, accountEntry)
+		return
+	}
+	defer accountManager.releaseOwnership(accountID, accountEntry)
+	if err := accountManager.saveBeforeRelease(accountID, accountEntry); err != nil {
+		slog.Error("Account logout save unconfirmed; proceeding with ownership release",
+			"component", "account", "stage", "leave", "account_id", accountID)
+	}
 }
 
 // 退出只提交剩余变化。即使最后提交失败，释放归属前也等同一账号先前入队的保存。

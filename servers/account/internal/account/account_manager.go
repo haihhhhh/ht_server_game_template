@@ -180,38 +180,7 @@ func (accountManager *AccountManager) Attach(ctx context.Context, assignment pla
 			onlineAccount.data = loaded
 			onlineAccount.submittedStatus = loaded.Status
 		}
-		if onlineAccount.data.Status != model.Normal {
-			return nil, ErrBanned
-		}
-		// 断线从循环外核对同一份绑定。换绑和标记退出共用这把短锁。
-		accountManager.mu.Lock()
-		defer accountManager.mu.Unlock()
-		// Call 可能因原请求超时先返回。断线已核对过后，迟到的回调不能再写入新绑定。
-		if requestErr := ctx.Err(); requestErr != nil {
-			return nil, requestErr
-		}
-		if accountEntry.leaving || accountManager.closing {
-			return nil, ErrBusy
-		}
-		if onlineAccount.binding.Gateway == binding.Gateway && onlineAccount.binding.Identity.Generation > binding.Identity.Generation {
-			return nil, access.ErrUnauthenticated
-		}
-		previous := onlineAccount.binding
-		if previous.SameConnection(binding) {
-			return clusterlink.Reply{Current: previous}, nil
-		}
-		if previous.Order.Sequence == ^uint64(0) {
-			return nil, ErrBusy
-		}
-		binding.Order = clusterlink.LoginOrder{
-			OwnerRevision: owner.Revision,
-			Sequence:      previous.Order.Sequence + 1,
-		}
-		onlineAccount.binding = binding
-		return clusterlink.Reply{
-			Previous: previous,
-			Current:  binding,
-		}, nil
+		return accountManager.applyConnectionBinding(ctx, accountEntry, onlineAccount, binding, owner.Revision)
 	})
 	if fresh {
 		if err != nil {
@@ -230,6 +199,42 @@ func (accountManager *AccountManager) Attach(ctx context.Context, assignment pla
 	return reply, nil
 }
 
+// applyConnectionBinding 在账号循环中换绑；原 RPC 即使已排队，超时后也不能替换连接。
+func (accountManager *AccountManager) applyConnectionBinding(ctx context.Context, accountEntry *accountSlot, onlineAccount *Account, binding clusterlink.Binding, ownerRevision int64) (clusterlink.Reply, error) {
+	if onlineAccount.data.Status != model.Normal {
+		return clusterlink.Reply{}, ErrBanned
+	}
+	// 断线从循环外核对同一份绑定。换绑和标记退出共用这把短锁。
+	accountManager.mu.Lock()
+	defer accountManager.mu.Unlock()
+	// Call 可能因原请求超时先返回。断线已核对过后，迟到的回调不能再写入新绑定。
+	if requestErr := ctx.Err(); requestErr != nil {
+		return clusterlink.Reply{}, requestErr
+	}
+	if accountEntry.leaving || accountManager.closing {
+		return clusterlink.Reply{}, ErrBusy
+	}
+	if onlineAccount.binding.Gateway == binding.Gateway && onlineAccount.binding.Identity.Generation > binding.Identity.Generation {
+		return clusterlink.Reply{}, access.ErrUnauthenticated
+	}
+	previous := onlineAccount.binding
+	if previous.SameConnection(binding) {
+		return clusterlink.Reply{Current: previous}, nil
+	}
+	if previous.Order.Sequence == ^uint64(0) {
+		return clusterlink.Reply{}, ErrBusy
+	}
+	binding.Order = clusterlink.LoginOrder{
+		OwnerRevision: ownerRevision,
+		Sequence:      previous.Order.Sequence + 1,
+	}
+	onlineAccount.binding = binding
+	return clusterlink.Reply{
+		Previous: previous,
+		Current:  binding,
+	}, nil
+}
+
 // Call 不要求客户端 Session，管理入口可以在自己的鉴权完成后复用。
 func (accountManager *AccountManager) Call(ctx context.Context, accountID int64, bytes int64, fn func(context.Context, *Account) (any, error)) (any, error) {
 	if fn == nil {
@@ -239,9 +244,7 @@ func (accountManager *AccountManager) Call(ctx context.Context, accountID int64,
 	if err != nil {
 		return nil, err
 	}
-	return accountEntry.loop.Call(ctx, accountEntry.assignment.Scope, bytes, func(task context.Context, onlineAccount *Account) (any, error) {
-		return fn(task, onlineAccount)
-	})
+	return accountEntry.loop.Call(ctx, accountEntry.assignment.Scope, bytes, fn)
 }
 
 func (accountManager *AccountManager) Disconnect(ctx context.Context, allocation string, binding clusterlink.Binding) error {
