@@ -48,10 +48,10 @@ type Reply struct {
 	NeedsRoleSelection bool                  `json:",omitempty"`
 	Assignment         *placement.Assignment `json:",omitempty"`
 	Redirect           *placement.Assignment `json:",omitempty"` // 竞争失败且尚未执行业务时返回实际归属。
-	Payload            []byte
+	Payload            []byte                `json:",omitempty"`
 	PostPushes         []protocol.PushPacket `json:",omitempty"`
-	Previous           Binding
-	Current            Binding
+	Previous           Binding               `json:",omitzero"`
+	Current            Binding               `json:",omitzero"`
 }
 
 func Encode(v any) (*wrappers.BytesValue, error) {
