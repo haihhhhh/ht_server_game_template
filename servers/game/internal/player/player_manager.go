@@ -62,6 +62,9 @@ func (playerManager *PlayerManager) Init(context.Context) error {
 		playerManager.TickInterval <= 0 || playerManager.SaveInterval <= 0 {
 		return errors.New("Player: invalid loop limits")
 	}
+	if err := modules.ValidateDependencies(); err != nil {
+		return err
+	}
 	playerManager.onlinePlayersByAccount = make(map[int64]*onlinePlayerEntry)
 	playerManager.bindingsByAccount = make(map[int64]playerBinding)
 	return nil

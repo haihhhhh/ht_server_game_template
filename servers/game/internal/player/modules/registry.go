@@ -63,6 +63,12 @@ func Register[T interface {
 
 var ordered = sync.OnceValues(orderFactories)
 
+// ValidateDependencies 在 game 启动时检查已登记的组件，玩家进入时复用同一份装配顺序。
+func ValidateDependencies() error {
+	_, err := ordered()
+	return err
+}
+
 func orderFactories() ([]factory, error) {
 	pending := append([]factory(nil), factories...)
 	sort.Slice(pending, func(i, j int) bool { return pending[i].Name < pending[j].Name })

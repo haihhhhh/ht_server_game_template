@@ -32,7 +32,9 @@ func init() {
 
 ## 进入、定时更新和退出
 
-`PlayerManager.load` 先选角，再通过同账号的一个 DB 任务依次查询模块数据。所有组件按依赖顺序恢复完毕后逐个执行 `AfterLoad`，检查成功才执行 `Enter`、设置就绪状态。替换连接不会重复执行 `Enter`。已有角色缺少模块行时，加载器交给组件零值和缺失标记，不重复发放五个新手道具或三次挑战机会。[恢复顺序](../servers/game/internal/player/enter.go)
+game 启动时检查组件名称和依赖。组件重名、找不到指定的前置组件或依赖成环时，启动返回错误。检查通过后，每个玩家共用这份装配顺序。[组件登记](../servers/game/internal/player/modules/registry.go)
+
+`PlayerManager.load` 通过同账号的一个 DB 任务读取所选角色及其模块数据。所有组件按依赖顺序恢复完毕后逐个执行 `AfterLoad`，检查成功才执行 `Enter`、设置就绪状态。替换连接不会重复执行 `Enter`。已有角色缺少模块行时，加载器交给组件零值和缺失标记，不重复发放五个新手道具或三次挑战机会。[恢复顺序](../servers/game/internal/player/enter.go)
 
 - `profile` 持有角色资料、偏好和经验。改名后，保存只更新 `roles.name`；刷新角色列表读到的是已保存的名字。
 - `inventory` 持有道具数量。单种最多 1,000,000 个、最多 256 种。保存只复制变化条目，数量为零时批量删除，其余批量新增或更新。[背包保存](../servers/game/internal/player/modules/inventory/inventory.go)
