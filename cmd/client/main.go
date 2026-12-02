@@ -12,6 +12,7 @@ import (
 
 	"github.com/golang/protobuf/proto"
 	"github.com/gorilla/websocket"
+	"github.com/haihhhhh/ht_server_frame/protocol"
 	"github.com/haihhhhh/ht_server_game_template/common/gamedata"
 	pb "github.com/haihhhhh/ht_server_game_template/common/protocol/generated"
 	"github.com/haihhhhh/ht_server_game_template/infrastructure/logging"
@@ -56,105 +57,21 @@ func run() error {
 	conn.SetReadLimit(65536)
 	_ = conn.SetReadDeadline(time.Now().Add(5 * time.Second))
 	_ = conn.SetWriteDeadline(time.Now().Add(5 * time.Second))
-	write := func(kind packet.Type, data []byte) error {
-		b, e := codec.NewPomeloPacketEncoder().Encode(kind, data)
-		if e != nil {
-			return e
-		}
-		return conn.WriteMessage(websocket.BinaryMessage, b)
+	client := &sampleConnection{
+		socket:  conn,
+		catalog: catalog,
+		decoder: codec.NewPomeloPacketDecoder(),
 	}
-	decoder := codec.NewPomeloPacketDecoder()
-	pending := []*packet.Packet{}
-	read := func() (*packet.Packet, error) {
-		for len(pending) == 0 {
-			_, b, e := conn.ReadMessage()
-			if e != nil {
-				return nil, e
-			}
-			pending, e = decoder.Decode(b)
-			if e != nil {
-				return nil, e
-			}
-		}
-		p := pending[0]
-		pending = pending[1:]
-		return p, nil
-	}
-	if err = write(packet.Handshake, []byte(`{"sys":{"type":"go-example","version":"1"},"user":{}}`)); err != nil {
+	if err = client.handshake(); err != nil {
 		return err
-	}
-	handshake, err := read()
-	if err != nil {
-		return err
-	}
-	var response struct {
-		Code int `json:"code"`
-	}
-	if handshake.Type != packet.Handshake || json.Unmarshal(handshake.Data, &response) != nil || response.Code != 200 {
-		return errors.New("handshake rejected")
-	}
-	if err = write(packet.HandshakeAck, nil); err != nil {
-		return err
-	}
-	var sequence uint
-	// 【示例客户端｜R01、R12】编码请求并发送，收到响应后核对请求序号和消息类型；业务无需维护这些编号。
-	call := func(req, reply proto.Message) error {
-		sequence++
-		_ = conn.SetReadDeadline(time.Now().Add(5 * time.Second))
-		_ = conn.SetWriteDeadline(time.Now().Add(5 * time.Second))
-		b, e := catalog.EncodeRequest(sequence, req)
-		if e != nil {
-			return e
-		}
-		if e = write(packet.Data, b); e != nil {
-			return e
-		}
-		for {
-			p, e := read()
-			if e != nil {
-				return e
-			}
-			if p.Type == packet.Heartbeat {
-				if e = write(packet.Heartbeat, nil); e != nil {
-					return e
-				}
-				continue
-			}
-			if p.Type != packet.Data {
-				return errors.New("connection ended")
-			}
-			m, number, e := catalog.DecodeServer(p.Data)
-			if e != nil {
-				return e
-			}
-			if m.Type == message.Push {
-				fmt.Println("推送消息类型：", m.Route)
-				continue
-			}
-			if m.Type != message.Response || m.ID != sequence {
-				return errors.New("unexpected response sequence")
-			}
-			if m.Err {
-				var failure protos.Error
-				if e = proto.Unmarshal(m.Data, &failure); e != nil {
-					return e
-				}
-				return fmt.Errorf("request failed: %s", failure.Code)
-			}
-			expected, ok := catalog.MessageID(reply)
-			if !ok || expected != number {
-				return errors.New("unexpected response message type")
-			}
-			return proto.Unmarshal(m.Data, reply)
-		}
 	}
 	login := new(pb.LoginRep)
-	if err = call(loginRequest, login); err != nil {
+	if err = client.call(loginRequest, login); err != nil {
 		return err
 	}
 	fmt.Println("登录完成")
 	zones := new(pb.ListZonesRep)
-	if err = call(&pb.ListZonesReq{}, zones); err != nil {
+	if err = client.call(&pb.ListZonesReq{}, zones); err != nil {
 		return err
 	}
 	for _, z := range zones.Zones {
@@ -167,7 +84,7 @@ func run() error {
 		return nil
 	}
 	entered := new(pb.EnterRep)
-	if err = call(&pb.EnterReq{Zone: *zone}, entered); err != nil {
+	if err = client.call(&pb.EnterReq{Zone: *zone}, entered); err != nil {
 		return err
 	}
 	state := entered.State
@@ -176,21 +93,21 @@ func run() error {
 	}
 	fmt.Printf("进入角色：%d，登录次数：%d\n", state.RoleId, state.LoginCount)
 	preferences := new(pb.SetPreferencesRep)
-	if err = call(&pb.SetPreferencesReq{Preferences: "sample-setting"}, preferences); err != nil {
+	if err = client.call(&pb.SetPreferencesReq{Preferences: "sample-setting"}, preferences); err != nil {
 		return err
 	}
 	state.Preferences = preferences.Preferences
 	fmt.Println("当前设置：", state.Preferences)
 	if *boss {
 		result := new(pb.AttackBossRep)
-		if err = call(&pb.AttackBossReq{}, result); err != nil {
+		if err = client.call(&pb.AttackBossReq{}, result); err != nil {
 			return err
 		}
 		fmt.Printf("Boss 剩余血量：%d，个人剩余次数：%d\n", result.BossHp, result.ChallengesLeft)
 	}
 	if *useExp > 0 {
 		used := new(pb.UseExpItemRep)
-		if err = call(&pb.UseExpItemReq{
+		if err = client.call(&pb.UseExpItemReq{
 			ItemId: gamedata.StarterExpItemID,
 			Count:  *useExp,
 		}, used); err != nil {
@@ -199,9 +116,110 @@ func run() error {
 		fmt.Printf("道具：%d，剩余：%d，经验：%d，等级：%d\n", used.ItemId, used.RemainingCount, used.Experience, used.Level)
 	}
 	left := new(pb.LeaveRep)
-	if err = call(&pb.LeaveReq{}, left); err != nil {
+	if err = client.call(&pb.LeaveReq{}, left); err != nil {
 		return err
 	}
 	fmt.Println("已离开，最后保存确认：", left.SaveConfirmed)
 	return nil
+}
+
+type sampleConnection struct {
+	socket   *websocket.Conn
+	catalog  *protocol.Catalog
+	decoder  *codec.PomeloPacketDecoder
+	pending  []*packet.Packet
+	sequence uint
+}
+
+func (client *sampleConnection) handshake() error {
+	if err := client.writePacket(packet.Handshake, []byte(`{"sys":{"type":"go-example","version":"1"},"user":{}}`)); err != nil {
+		return err
+	}
+	reply, err := client.readPacket()
+	if err != nil {
+		return err
+	}
+	var response struct {
+		Code int `json:"code"`
+	}
+	if reply.Type != packet.Handshake || json.Unmarshal(reply.Data, &response) != nil || response.Code != 200 {
+		return errors.New("handshake rejected")
+	}
+	return client.writePacket(packet.HandshakeAck, nil)
+}
+
+// 【示例客户端｜R01、R12】一次发送一个请求。等待对应响应时仍处理心跳和主动推送。
+func (client *sampleConnection) call(req, reply proto.Message) error {
+	client.sequence++
+	_ = client.socket.SetReadDeadline(time.Now().Add(5 * time.Second))
+	_ = client.socket.SetWriteDeadline(time.Now().Add(5 * time.Second))
+	encoded, err := client.catalog.EncodeRequest(client.sequence, req)
+	if err != nil {
+		return err
+	}
+	if err = client.writePacket(packet.Data, encoded); err != nil {
+		return err
+	}
+	for {
+		incoming, err := client.readPacket()
+		if err != nil {
+			return err
+		}
+		if incoming.Type == packet.Heartbeat {
+			if err = client.writePacket(packet.Heartbeat, nil); err != nil {
+				return err
+			}
+			continue
+		}
+		if incoming.Type != packet.Data {
+			return errors.New("connection ended")
+		}
+		response, number, err := client.catalog.DecodeServer(incoming.Data)
+		if err != nil {
+			return err
+		}
+		if response.Type == message.Push {
+			fmt.Println("推送消息类型：", response.Route)
+			continue
+		}
+		if response.Type != message.Response || response.ID != client.sequence {
+			return errors.New("unexpected response sequence")
+		}
+		if response.Err {
+			var failure protos.Error
+			if err = proto.Unmarshal(response.Data, &failure); err != nil {
+				return err
+			}
+			return fmt.Errorf("request failed: %s", failure.Code)
+		}
+		expectedID, ok := client.catalog.MessageID(reply)
+		if !ok || expectedID != number {
+			return errors.New("unexpected response message type")
+		}
+		return proto.Unmarshal(response.Data, reply)
+	}
+}
+
+func (client *sampleConnection) writePacket(kind packet.Type, data []byte) error {
+	encoded, err := codec.NewPomeloPacketEncoder().Encode(kind, data)
+	if err != nil {
+		return err
+	}
+	return client.socket.WriteMessage(websocket.BinaryMessage, encoded)
+}
+
+func (client *sampleConnection) readPacket() (*packet.Packet, error) {
+	for len(client.pending) == 0 {
+		_, data, err := client.socket.ReadMessage()
+		if err != nil {
+			return nil, err
+		}
+		client.pending, err = client.decoder.Decode(data)
+		if err != nil {
+			return nil, err
+		}
+	}
+	next := client.pending[0]
+	client.pending = client.pending[1:]
+	return next, nil
 }
