@@ -57,7 +57,6 @@ func (connectionManager *Manager) forwardPlayerAction(ctx context.Context, clien
 }
 
 func (connectionManager *Manager) enterRole(ctx context.Context, client *connection, req *pb.EnterReq, reply *pb.EnterRep) error {
-	client.enteredRole = false
 	var err error
 	if req.RoleId == 0 && client.slot.game.confirmed.binding != client.binding {
 		// 首次进入：account 检查准入并选角或建档，随后才分配 game。
@@ -68,6 +67,8 @@ func (connectionManager *Manager) enterRole(ctx context.Context, client *connect
 	if err != nil {
 		return err
 	}
+	// account 拒绝选角时，原角色仍可用。开始核对 game 归属后，等新的 Enter 回包再确认。
+	client.enteredRole = false
 	if _, err = connectionManager.attachGame(ctx, client, allocateGameIfMissing); err != nil {
 		return err
 	}
