@@ -16,39 +16,43 @@ func Run() error {
 		return err
 	}
 	return runtime.Run("gateway", gatewayConfig.Base, func(resources *runtime.Resources) (*app.App, error) {
-		gameOwnerRegistry, buildErr := resources.OpenOwnerRegistry(gatewayConfig.Base, runtime.GameOwnerNamespace)
-		if buildErr != nil {
-			return nil, buildErr
-		}
-
-		accountOwnerRegistry, buildErr := resources.OpenOwnerRegistry(gatewayConfig.Base, runtime.AccountOwnerNamespace)
-		if buildErr != nil {
-			return nil, buildErr
-		}
-		// ConnectionManager 托管连接绑定与断线通知。
-		connectionManager := &connection.Manager{
-			GameOwnerRegistry:    gameOwnerRegistry,
-			AccountOwnerRegistry: accountOwnerRegistry,
-			MaxSessions:          gatewayConfig.MaxSessions,
-		}
-		gatewayApp, buildErr := runtime.NewApp(
-			"gateway",
-			gatewayConfig.Address,
-			gatewayConfig.Base,
-			resources,
-			host.Entry{
-				Name:   "connections",
-				Module: connectionManager,
-			},
-		)
-		if buildErr != nil {
-			return nil, buildErr
-		}
-		connectionManager.App = gatewayApp
-		resources.BeforeStop = connectionManager.Drain
-		if buildErr = configureAuthentication(gatewayApp, connectionManager, gatewayConfig.MaxSessions); buildErr != nil {
-			return nil, buildErr
-		}
-		return gatewayApp, registerRoutes(gatewayApp, connectionManager)
+		return buildGateway(resources, gatewayConfig)
 	})
+}
+
+func buildGateway(resources *runtime.Resources, gatewayConfig config.Config) (*app.App, error) {
+	gameOwnerRegistry, buildErr := resources.OpenOwnerRegistry(gatewayConfig.Base, runtime.GameOwnerNamespace)
+	if buildErr != nil {
+		return nil, buildErr
+	}
+
+	accountOwnerRegistry, buildErr := resources.OpenOwnerRegistry(gatewayConfig.Base, runtime.AccountOwnerNamespace)
+	if buildErr != nil {
+		return nil, buildErr
+	}
+	// ConnectionManager 托管连接绑定与断线通知。
+	connectionManager := &connection.Manager{
+		GameOwnerRegistry:    gameOwnerRegistry,
+		AccountOwnerRegistry: accountOwnerRegistry,
+		MaxSessions:          gatewayConfig.MaxSessions,
+	}
+	gatewayApp, buildErr := runtime.NewApp(
+		"gateway",
+		gatewayConfig.Address,
+		gatewayConfig.Base,
+		resources,
+		host.Entry{
+			Name:   "connections",
+			Module: connectionManager,
+		},
+	)
+	if buildErr != nil {
+		return nil, buildErr
+	}
+	connectionManager.App = gatewayApp
+	resources.BeforeStop = connectionManager.Drain
+	if buildErr = configureAuthentication(gatewayApp, connectionManager, gatewayConfig.MaxSessions); buildErr != nil {
+		return nil, buildErr
+	}
+	return gatewayApp, registerRoutes(gatewayApp, connectionManager)
 }
