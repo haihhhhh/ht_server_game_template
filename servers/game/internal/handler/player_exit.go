@@ -56,40 +56,42 @@ func (playerSessionRPC *PlayerSessionRPC) startExit(ctx context.Context, account
 	entry.assignment = assignment
 	entry.exitBinding = binding
 	entry.exitDone = make(chan struct{})
-	background := context.WithoutCancel(ctx)
-	go func() {
-		defer close(entry.exitDone)
-		defer func() {
-			if recovered := recover(); recovered != nil {
-				entry.exitErr = fmt.Errorf("Player: exit panic: %v", recovered)
-				slog.Error("Player logout panicked; retaining logout entry", "account_id", accountID, "stack", string(debug.Stack()))
-			}
-		}()
-		entry.saved = true
-		if hasBinding {
-			entry.saved, entry.exitErr = playerSessionRPC.PlayerManager.Leave(background, accountID, binding)
-			if entry.exitErr != nil {
-				return
-			}
-		}
-		// 这里只重试原归属的条件删除，不重新调用下线钩子或重复保存。
-		for {
-			if err := playerSessionRPC.releaseAssignment(assignment); err == nil {
-				break
-			} else {
-				slog.Error("Failed to release player ownership; will retry", "account_id", accountID, "allocation_id", assignment.AllocationID, "error", err, "retry_seconds", 3)
-			}
-			time.Sleep(3 * time.Second)
-		}
-		if hasBinding {
-			playerSessionRPC.PlayerManager.ForgetRemote(accountID, binding, assignment)
-		}
-		playerSessionRPC.mu.Lock()
-		defer playerSessionRPC.mu.Unlock()
-		if playerSessionRPC.users[accountID] == entry {
-			delete(playerSessionRPC.users, accountID)
+	go playerSessionRPC.finishExit(context.WithoutCancel(ctx), accountID, entry, assignment, binding, hasBinding)
+}
+
+// 先等玩家保存，再释放原归属。请求已经超时也要完成这两步。
+func (playerSessionRPC *PlayerSessionRPC) finishExit(ctx context.Context, accountID int64, entry *owned, assignment placement.Assignment, binding clusterlink.Binding, hasBinding bool) {
+	defer close(entry.exitDone)
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			entry.exitErr = fmt.Errorf("Player: exit panic: %v", recovered)
+			slog.Error("Player logout panicked; retaining logout entry", "account_id", accountID, "stack", string(debug.Stack()))
 		}
 	}()
+	entry.saved = true
+	if hasBinding {
+		entry.saved, entry.exitErr = playerSessionRPC.PlayerManager.Leave(ctx, accountID, binding)
+		if entry.exitErr != nil {
+			return
+		}
+	}
+	// 这里只重试原归属的条件删除，不重新调用下线钩子或重复保存。
+	for {
+		if err := playerSessionRPC.releaseAssignment(assignment); err == nil {
+			break
+		} else {
+			slog.Error("Failed to release player ownership; will retry", "account_id", accountID, "allocation_id", assignment.AllocationID, "error", err, "retry_seconds", 3)
+		}
+		time.Sleep(3 * time.Second)
+	}
+	if hasBinding {
+		playerSessionRPC.PlayerManager.ForgetRemote(accountID, binding, assignment)
+	}
+	playerSessionRPC.mu.Lock()
+	defer playerSessionRPC.mu.Unlock()
+	if playerSessionRPC.users[accountID] == entry {
+		delete(playerSessionRPC.users, accountID)
+	}
 }
 
 func (playerSessionRPC *PlayerSessionRPC) waitExit(ctx context.Context, entry *owned) (*wrappers.BytesValue, error) {

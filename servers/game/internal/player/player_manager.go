@@ -140,21 +140,8 @@ func (playerManager *PlayerManager) Enter(ctx context.Context, accountID int64, 
 		if checkErr := playerManager.checkQueued(accountID, &binding, playerEntry); checkErr != nil {
 			return nil, checkErr
 		}
-		if !onlinePlayer.ready {
-			if loadErr := playerManager.load(task, accountID, zone, roleID, onlinePlayer); loadErr != nil {
-				return nil, loadErr
-			}
-		} else {
-			currentRoleID, roleErr := onlinePlayer.currentRoleForEnter(zone, roleID)
-			if roleErr != nil {
-				return nil, roleErr
-			}
-			if entryErr := storage.CheckRoleForResume(task, playerManager.DB, accountID, zone, currentRoleID); entryErr != nil {
-				return nil, entryErr
-			}
-			if refreshErr := onlinePlayer.components.RefreshConfig(); refreshErr != nil {
-				return nil, refreshErr
-			}
+		if enterErr := playerManager.loadOrResumeRole(task, onlinePlayer, accountID, zone, roleID); enterErr != nil {
+			return nil, enterErr
 		}
 		if checkErr := playerManager.checkQueued(accountID, &binding, playerEntry); checkErr != nil {
 			return nil, checkErr
@@ -174,6 +161,21 @@ func (playerManager *PlayerManager) Enter(ctx context.Context, accountID int64, 
 		playerManager.mu.Unlock()
 	}
 	return out.(*pb.PlayerState), nil
+}
+
+// loadOrResumeRole 在该玩家的循环中执行。重登只复核角色和刷新配置，无需重载玩法状态。
+func (playerManager *PlayerManager) loadOrResumeRole(ctx context.Context, onlinePlayer *Player, accountID int64, zone string, roleID int64) error {
+	if !onlinePlayer.ready {
+		return playerManager.load(ctx, accountID, zone, roleID, onlinePlayer)
+	}
+	currentRoleID, err := onlinePlayer.currentRoleForEnter(zone, roleID)
+	if err != nil {
+		return err
+	}
+	if err = storage.CheckRoleForResume(ctx, playerManager.DB, accountID, zone, currentRoleID); err != nil {
+		return err
+	}
+	return onlinePlayer.components.RefreshConfig()
 }
 
 // Leave 由已核对绑定的会话退出任务调用，也供正常停服复用；不依赖 RPC 身份的有效期。
@@ -212,41 +214,43 @@ func (playerManager *PlayerManager) release(accountID int64, playerEntry *online
 	playerEntry.leaving.Store(true)
 	playerManager.mu.Unlock()
 	playerEntry.loop.BeginStop()
-	go func() {
-		defer func() {
-			if recover() != nil {
-				logging.Panic("player_release")
-			}
-		}()
-		// 必须等实际执行结束才能释放，超时不能创建同一玩家的第二个循环。
-		_ = playerEntry.loop.Stop(context.Background())
-		// 循环已停止，始终唤醒等待者；正常下线条目保留到会话层确认归属释放。
-		defer func() {
-			playerManager.mu.Lock()
-			if !playerEntry.retainUntilRelease && playerManager.onlinePlayersByAccount[accountID] == playerEntry {
-				delete(playerManager.onlinePlayersByAccount, accountID)
-			}
-			playerManager.mu.Unlock()
-			close(playerEntry.closed)
-		}()
-		var err error
-		if playerEntry.loop.Stats().Panics > 0 {
-			err = errors.New("Player: panic; discard possibly partial state")
-		} else if playerEntry.state.ready {
-			err = playerManager.finish(playerEntry.state)
+	go playerManager.finishRelease(accountID, playerEntry)
+}
+
+func (playerManager *PlayerManager) finishRelease(accountID int64, playerEntry *onlinePlayerEntry) {
+	defer func() {
+		if recover() != nil {
+			logging.Panic("player_release")
 		}
-		waitCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		err = database.WaitForSave(waitCtx, playerEntry.state.saver.LastSubmitted, err)
-		if err != nil {
-			logger := slog.With("component", "player", "stage", "leave", "account_id", accountID)
-			if playerEntry.state.ready && playerEntry.state.profile != nil {
-				logger = logger.With("role_id", playerEntry.state.profile.Role().ID)
-			}
-			logger.Error("Logout save unconfirmed; releasing player state", "kind", "save_unconfirmed")
-		}
-		playerEntry.saved = err == nil
 	}()
+	// 必须等实际执行结束才能释放，超时不能创建同一玩家的第二个循环。
+	_ = playerEntry.loop.Stop(context.Background())
+	// 循环已停止，始终唤醒等待者；正常下线条目保留到会话层确认归属释放。
+	defer func() {
+		playerManager.mu.Lock()
+		if !playerEntry.retainUntilRelease && playerManager.onlinePlayersByAccount[accountID] == playerEntry {
+			delete(playerManager.onlinePlayersByAccount, accountID)
+		}
+		playerManager.mu.Unlock()
+		close(playerEntry.closed)
+	}()
+	var err error
+	if playerEntry.loop.Stats().Panics > 0 {
+		err = errors.New("Player: panic; discard possibly partial state")
+	} else if playerEntry.state.ready {
+		err = playerManager.finish(playerEntry.state)
+	}
+	waitCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	err = database.WaitForSave(waitCtx, playerEntry.state.saver.LastSubmitted, err)
+	if err != nil {
+		logger := slog.With("component", "player", "stage", "leave", "account_id", accountID)
+		if playerEntry.state.ready && playerEntry.state.profile != nil {
+			logger = logger.With("role_id", playerEntry.state.profile.Role().ID)
+		}
+		logger.Error("Logout save unconfirmed; releasing player state", "kind", "save_unconfirmed")
+	}
+	playerEntry.saved = err == nil
 }
 
 func (playerManager *PlayerManager) Close() error {

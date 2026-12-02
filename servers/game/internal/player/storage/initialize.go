@@ -24,25 +24,29 @@ func roleForEnter(db *gorm.DB, accountID int64, zone string, roleID int64) (mode
 		return role, err
 	}
 	err = db.Transaction(func(tx *gorm.DB) error {
-		// 等锁期间另一次进入可能已完成初始化，必须读取锁住的角色再决定是否发放。
-		lockedRole, readErr := findEntryRole(tx, accountID, zone, roleID, true)
-		if readErr != nil {
-			return readErr
-		}
-		role = lockedRole
-		if !role.NeedsGameInit {
-			return nil
-		}
-		if initErr := initializeGameData(tx, role.ID); initErr != nil {
-			return initErr
-		}
-		if updateErr := tx.Model(&role).Update("needs_game_init", false).Error; updateErr != nil {
-			return updateErr
-		}
-		role.NeedsGameInit = false
-		return nil
+		return initializeEntryRole(tx, accountID, zone, roleID, &role)
 	})
 	return role, err
+}
+
+func initializeEntryRole(tx *gorm.DB, accountID int64, zone string, roleID int64, role *model.Role) error {
+	// 等锁期间另一次进入可能已完成初始化，必须读取锁住的角色再决定是否发放。
+	lockedRole, readErr := findEntryRole(tx, accountID, zone, roleID, true)
+	if readErr != nil {
+		return readErr
+	}
+	*role = lockedRole
+	if !role.NeedsGameInit {
+		return nil
+	}
+	if initErr := initializeGameData(tx, role.ID); initErr != nil {
+		return initErr
+	}
+	if updateErr := tx.Model(role).Update("needs_game_init", false).Error; updateErr != nil {
+		return updateErr
+	}
+	role.NeedsGameInit = false
+	return nil
 }
 
 // findEntryRole 在 game 内复核账号状态、角色归属、区服和角色状态；首次初始化时锁住角色行。
