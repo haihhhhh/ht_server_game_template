@@ -9,6 +9,8 @@ import (
 	"github.com/golang/protobuf/proto"
 	"github.com/golang/protobuf/ptypes/wrappers"
 	"github.com/haihhhhh/ht_server_frame/access"
+	"github.com/haihhhhh/ht_server_frame/errorcode"
+	"github.com/haihhhhh/ht_server_frame/host"
 	"github.com/haihhhhh/ht_server_game_template/common/clusterlink"
 	pb "github.com/haihhhhh/ht_server_game_template/common/protocol/generated"
 )
@@ -35,9 +37,6 @@ func (connectionManager *Manager) forwardPlayerAction(ctx context.Context, clien
 			return access.ErrForbidden
 		}
 		return connectionManager.enterRole(ctx, client, enter, entered)
-	}
-	if action == clusterlink.Leave {
-		client.enteredRole = false
 	}
 	game := &client.slot.game
 	if game.confirmed.binding != client.binding {
@@ -67,8 +66,6 @@ func (connectionManager *Manager) enterRole(ctx context.Context, client *connect
 	if err != nil {
 		return err
 	}
-	// account 拒绝选角时，原角色仍可用。开始核对 game 归属后，等新的 Enter 回包再确认。
-	client.enteredRole = false
 	if _, err = connectionManager.attachGame(ctx, client, allocateGameIfMissing); err != nil {
 		return err
 	}
@@ -123,14 +120,26 @@ func (connectionManager *Manager) send(ctx context.Context, client *connection, 
 		return out, err
 	}
 	raw := new(wrappers.BytesValue)
+	changesRole := action == clusterlink.Enter || action == clusterlink.Leave
 	send := connectionManager.App.RPCTo
-	if client.enteredRole {
+	if client.enteredRole && !changesRole {
 		send = connectionManager.App.RPCToBoundServer
 	}
 	err = send(ctx, target.assignment.ServerID, "game.Cluster.Dispatch", raw, requestPacket)
+	if changesRole && !gameRPCNotSent(err) {
+		// game 可能已经处理了进退角色。只有收到有效的 Enter 回包后才能重新确认。
+		client.enteredRole = false
+	}
 	if err != nil {
 		return out, err
 	}
 	err = clusterlink.Decode(raw, &out)
 	return out, err
+}
+
+// 只认本地未发送或本地名额被拒；远端返回同名错误时，请求已经发出。
+func gameRPCNotSent(err error) bool {
+	return errors.Is(err, errorcode.ErrRPCNotSent) ||
+		errors.Is(err, host.ErrNotReady) ||
+		errors.Is(err, host.ErrOverloaded)
 }

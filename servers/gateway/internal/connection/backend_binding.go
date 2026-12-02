@@ -84,10 +84,13 @@ func (connectionManager *Manager) attachGame(ctx context.Context, client *connec
 	if found && alreadyBound {
 		previous := game.confirmed.assignment
 		if assigned.ServerID != previous.ServerID || assigned.AllocationID != previous.AllocationID {
+			client.enteredRole = false
 			return clusterlink.Binding{}, perror.NewError(errors.New("角色归属已变更，请重新登录"), "GAME-RELOGIN-REQUIRED")
 		}
 		return clusterlink.Binding{}, nil
 	}
+	// 原归属已释放，或当前连接还要重新绑定；之前的 Enter 确认不能沿用。
+	client.enteredRole = false
 	if !found {
 		game.confirmed = backendTarget{}
 		if mode == resumeExistingGame {
