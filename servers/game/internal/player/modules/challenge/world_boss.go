@@ -10,10 +10,15 @@ import (
 	"github.com/haihhhhh/ht_server_game_template/common/errcode"
 	pb "github.com/haihhhhh/ht_server_game_template/common/protocol/generated"
 	"github.com/haihhhhh/ht_server_game_template/common/worldlink"
+	"github.com/haihhhhh/ht_server_game_template/servers/game/internal/player/modules"
 )
 
-// AttackBoss 在玩家循环内执行。首次先向候选 world 认领 Boss，再向实际负责人发一次攻击。
-func (challengeModule *Module) AttackBoss(ctx context.Context) (*pb.AttackBossRep, error) {
+func init() {
+	modules.RegisterAction(Feature, (*Module).HandleAttackBoss)
+}
+
+// HandleAttackBoss 在玩家循环内执行。首次先向候选 world 认领 Boss，再向实际负责人发一次攻击。
+func (challengeModule *Module) HandleAttackBoss(ctx context.Context, _ *pb.AttackBossReq) (*pb.AttackBossRep, error) {
 	if challengeModule.Remaining() <= 0 {
 		return nil, errcode.ErrNoChallenges
 	}

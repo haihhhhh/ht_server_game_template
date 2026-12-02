@@ -60,7 +60,14 @@ func (bossHandler *BossRPC) attackBoss(ctx context.Context, request *wrappers.By
 		return nil, err
 	}
 	out, err := bossHandler.BossService.loop.Call(ctx, attack.Scope, 512, func(task context.Context, state *bossState) (any, error) {
-		return state.applyAttack(task, attack)
+		// 排队期间可能换了归属或请求已取消，扣血前再确认一次。
+		if state.assignment.AllocationID != attack.Allocation {
+			return nil, access.ErrForbidden
+		}
+		if err := task.Err(); err != nil {
+			return nil, err
+		}
+		return state.applyAttack(attack.Damage)
 	})
 	if err != nil {
 		return nil, errcode.Public(err)
@@ -69,18 +76,12 @@ func (bossHandler *BossRPC) attackBoss(ctx context.Context, request *wrappers.By
 }
 
 // 扣血只能在该 Boss 的业务循环中执行。
-func (state *bossState) applyAttack(ctx context.Context, attack worldlink.Attack) (worldlink.Result, error) {
-	if state.assignment.AllocationID != attack.Allocation {
-		return worldlink.Result{}, access.ErrForbidden
-	}
-	if taskErr := ctx.Err(); taskErr != nil {
-		return worldlink.Result{}, taskErr
-	}
+func (state *bossState) applyAttack(damage int64) (worldlink.Result, error) {
 	// TODO(业务扩展)：Boss 伤害、死亡等规则在本 Boss 的循环内执行，修改后标记 dirty。
 	if state.data.HP <= 0 {
 		return worldlink.Result{}, errcode.ErrBossDefeated
 	}
-	state.data.HP = max(0, state.data.HP-attack.Damage)
+	state.data.HP = max(0, state.data.HP-damage)
 	state.dirty = true
 	return worldlink.Result{HP: state.data.HP}, nil
 }
