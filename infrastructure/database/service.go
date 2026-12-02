@@ -80,30 +80,7 @@ func (databaseService *Service) Init(context.Context) error {
 
 // Close 先关闭所有队列准入，等待真实执行结束后才关闭连接池；超时仅结束调用方等待。
 func (databaseService *Service) Close() error {
-	databaseService.once.Do(func() {
-		for _, q := range databaseService.queues {
-			ctx, cancel := context.WithCancel(context.Background())
-			cancel()
-			_ = q.Close(ctx)
-		}
-		go func() {
-			defer close(databaseService.done)
-			defer func() {
-				if recover() != nil {
-					logging.Panic("database_close")
-					databaseService.closeErr = errors.New("database: close panic")
-				}
-			}()
-			for _, q := range databaseService.queues {
-				_ = q.Close(context.Background())
-			}
-			pool, err := databaseService.db.DB()
-			if err == nil {
-				err = pool.Close()
-			}
-			databaseService.closeErr = err
-		}()
-	})
+	databaseService.once.Do(databaseService.beginClose)
 	timer := time.NewTimer(5 * time.Second)
 	defer timer.Stop()
 	select {
@@ -112,4 +89,29 @@ func (databaseService *Service) Close() error {
 	case <-timer.C:
 		return errors.New("database: close timed out; draining continues")
 	}
+}
+
+func (databaseService *Service) beginClose() {
+	for _, queue := range databaseService.queues {
+		queue.BeginClose()
+	}
+	go databaseService.drainAndClosePool()
+}
+
+func (databaseService *Service) drainAndClosePool() {
+	defer close(databaseService.done)
+	defer func() {
+		if recover() != nil {
+			logging.Panic("database_close")
+			databaseService.closeErr = errors.New("database: close panic")
+		}
+	}()
+	for _, q := range databaseService.queues {
+		_ = q.Close(context.Background())
+	}
+	pool, err := databaseService.db.DB()
+	if err == nil {
+		err = pool.Close()
+	}
+	databaseService.closeErr = err
 }
