@@ -9,7 +9,6 @@ import (
 
 	"github.com/haihhhhh/ht_server_frame/tables"
 	"github.com/haihhhhh/ht_server_game_template/common/gamedata"
-	model "github.com/haihhhhh/ht_server_game_template/common/model/database"
 )
 
 // Loader 在 game 启动时装配，各玩家共用；每次 Load 只创建当前角色的组件。
@@ -36,7 +35,7 @@ type PlayerComponents struct {
 	instances    []Module
 }
 
-func (loader Loader) Load(role model.Role, data *LoadData, playerTime PlayerTime) (*PlayerComponents, error) {
+func (loader Loader) Load(data *LoadData, playerTime PlayerTime) (*PlayerComponents, error) {
 	if playerTime.BusinessNow == nil || playerTime.OnlineDuration == nil {
 		return nil, fmt.Errorf("player components require a game clock and an online timer")
 	}
@@ -53,7 +52,7 @@ func (loader Loader) Load(role model.Role, data *LoadData, playerTime PlayerTime
 		return nil, err
 	}
 	for _, f := range order {
-		module, err := f.restore(components, role, data)
+		module, err := f.restore(components, data)
 		if err != nil {
 			return nil, fmt.Errorf("restore player component %s: %w", f.Name, err)
 		}

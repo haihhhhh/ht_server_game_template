@@ -6,8 +6,6 @@ import (
 	"fmt"
 	"sort"
 	"sync"
-
-	model "github.com/haihhhhh/ht_server_game_template/common/model/database"
 )
 
 type Definition struct {
@@ -18,7 +16,7 @@ type Definition struct {
 type factory struct {
 	Definition
 	slot    int
-	restore func(*PlayerComponents, model.Role, *LoadData) (Module, error)
+	restore func(*PlayerComponents, *LoadData) (Module, error)
 }
 
 var factories []factory
@@ -43,13 +41,13 @@ func (feature Feature[T]) Get(components *PlayerComponents) (T, error) {
 func Register[T interface {
 	Module
 	comparable
-}](definition Definition, restore func(*PlayerComponents, model.Role, *LoadData) (T, error)) Feature[T] {
+}](definition Definition, restore func(*PlayerComponents, *LoadData) (T, error)) Feature[T] {
 	slot := len(factories)
 	factories = append(factories, factory{
 		Definition: definition,
 		slot:       slot,
-		restore: func(components *PlayerComponents, role model.Role, data *LoadData) (Module, error) {
-			result, err := restore(components, role, data)
+		restore: func(components *PlayerComponents, data *LoadData) (Module, error) {
+			result, err := restore(components, data)
 			var zero T
 			if err != nil {
 				return nil, err

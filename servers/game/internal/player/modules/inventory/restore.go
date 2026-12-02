@@ -1,7 +1,6 @@
 package inventory
 
 import (
-	model "github.com/haihhhhh/ht_server_game_template/common/model/database"
 	"github.com/haihhhhh/ht_server_game_template/servers/game/internal/player/modules"
 	"github.com/haihhhhh/ht_server_game_template/servers/game/internal/player/modules/profile"
 )
@@ -12,12 +11,12 @@ var Feature = modules.Register(modules.Definition{
 	After: "profile",
 }, restoreInventory)
 
-func restoreInventory(components *modules.PlayerComponents, role model.Role, data *modules.LoadData) (*Module, error) {
+func restoreInventory(components *modules.PlayerComponents, data *modules.LoadData) (*Module, error) {
 	profileModule, err := profile.Feature.Get(components)
 	if err != nil {
 		return nil, err
 	}
-	bag := New(role.ID, profileModule)
+	bag := New(data.Role.ID, profileModule)
 	bag.config = &components.Config
 	if err = bag.Restore(data.Items); err != nil {
 		return nil, err

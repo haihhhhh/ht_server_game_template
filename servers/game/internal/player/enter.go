@@ -27,7 +27,6 @@ func (playerManager *PlayerManager) load(ctx context.Context, accountID int64, z
 		return err
 	}
 	components, err := playerManager.ComponentLoader.Load(
-		data.Role,
 		data,
 		modules.PlayerTime{
 			BusinessNow:    playerManager.Clock.Now,

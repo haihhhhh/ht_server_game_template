@@ -19,7 +19,7 @@ func init() {
 ## 增加一个业务子包
 
 - 在 `modules/<业务名>/` 下定义组件，实现 `Name`、`AfterLoad`、`Enter`、`Leave`、`Snapshot`、`OnSaveQueued`。需要周期执行的组件额外实现 `Tick(time.Time)`；需要出现在整体同步中的组件实现 `FillClientState(*pb.PlayerState)`。[接口定义](../servers/game/internal/player/modules/module.go)
-- 在自己的 `restore.go` 登记组件。需要数据库状态时，把模型加到项目的 `Models()`，扩展 `modules.LoadData` 和 `storage.Load`，恢复函数只使用查到的数据。有初值的模块在 game 的首次进入事务里写入。空背包与新角色不能画等号，奖励发放只依据角色的首次初始化标记。[加载](../servers/game/internal/player/storage/load.go) · [新手初始数据](../servers/game/internal/player/storage/initialize.go)
+- 在自己的 `restore.go` 登记组件。恢复函数接收 `components` 和 `data`，从 `components` 取已装配的依赖，从 `data.Role` 取本次进入的角色。需要更多数据库状态时，把模型加到项目的 `Models()`，扩展 `modules.LoadData` 和 `storage.Load`。有初值的模块在 game 的首次进入事务里写入。空背包与新角色不能画等号，奖励发放只依据角色的首次初始化标记。[加载](../servers/game/internal/player/storage/load.go) · [新手初始数据](../servers/game/internal/player/storage/initialize.go)
 - 增删业务子包后，从模板根目录执行 `go run ./tools/moduleimports`，或运行 Build 脚本自动生成导入文件。仅修改已有子包的方法时不需重新生成导入列表。生成文件不入库。
 
 ### 在一次请求的响应之后推送

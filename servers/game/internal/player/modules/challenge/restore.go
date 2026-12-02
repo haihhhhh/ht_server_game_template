@@ -3,7 +3,6 @@ package challenge
 import (
 	"github.com/haihhhhh/ht_server_frame/app"
 	"github.com/haihhhhh/ht_server_frame/placement"
-	model "github.com/haihhhhh/ht_server_game_template/common/model/database"
 	"github.com/haihhhhh/ht_server_game_template/servers/game/internal/player/modules"
 )
 
@@ -13,9 +12,9 @@ var Feature = modules.Register(modules.Definition{
 	After: "online_stats",
 }, restoreChallenge)
 
-func restoreChallenge(_ *modules.PlayerComponents, role model.Role, data *modules.LoadData) (*Module, error) {
-	challenges := New(role.ID)
-	challenges.zone = role.Zone
+func restoreChallenge(_ *modules.PlayerComponents, data *modules.LoadData) (*Module, error) {
+	challenges := New(data.Role.ID)
+	challenges.zone = data.Role.Zone
 	challenges.Restore(data.Challenge, data.ChallengeMissing)
 
 	return challenges, nil
