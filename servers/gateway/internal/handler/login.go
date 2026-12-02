@@ -21,40 +21,50 @@ type Account struct {
 }
 
 func (accountHandler *Account) ListZones(ctx context.Context, req *pb.ListZonesReq) (*pb.ListZonesRep, error) {
-	return app.HandleRequest(ctx, accountHandler.App, "Account.ListZones", app.ClientSession, req, func(ctx context.Context, req *pb.ListZonesReq) (*pb.ListZonesRep, error) {
-		return accountHandler.ConnectionManager.ListZonesWithRoles(ctx, req)
-	})
+	return app.HandleRequest(
+		ctx, accountHandler.App, "Account.ListZones", app.ClientSession,
+		req, accountHandler.ConnectionManager.ListZonesWithRoles,
+	)
 }
 
 func (accountHandler *Account) Login(ctx context.Context, req *pb.LoginReq) (*pb.LoginRep, error) {
-	return app.HandleRequest(ctx, accountHandler.App, "Account.Login", app.NoSessionRequired, req, func(ctx context.Context, req *pb.LoginReq) (*pb.LoginRep, error) {
-		if req == nil || !protocol.ValidLoginInput(req.ChannelId, req.Username, req.Credential) || proto.Size(req) > protocol.MaxLoginPayloadBytes {
-			return nil, errcode.Public(access.ErrUnauthenticated)
-		}
-		if accountHandler.ConnectionManager != nil {
-			if err := accountHandler.ConnectionManager.CheckLoginOpen(); err != nil {
-				return nil, errcode.Public(err)
-			}
-		}
-		identity, err := accountHandler.App.Login(ctx, func(ctx context.Context) (string, error) {
-			return accountHandler.verifyLogin(ctx, req)
-		})
-		if err != nil {
+	return app.HandleRequest(
+		ctx, accountHandler.App, "Account.Login", app.NoSessionRequired,
+		req, accountHandler.handleLogin,
+	)
+}
+
+func (accountHandler *Account) handleLogin(ctx context.Context, req *pb.LoginReq) (*pb.LoginRep, error) {
+	if req == nil ||
+		!protocol.ValidLoginInput(req.ChannelId, req.Username, req.Credential) ||
+		proto.Size(req) > protocol.MaxLoginPayloadBytes {
+		return nil, errcode.Public(access.ErrUnauthenticated)
+	}
+	if accountHandler.ConnectionManager != nil {
+		if err := accountHandler.ConnectionManager.CheckLoginOpen(); err != nil {
 			return nil, errcode.Public(err)
 		}
-		accountID, err := clusterlink.ParseAccountID(identity.UserID)
-		if err != nil {
-			return nil, errcode.Public(err)
-		}
-		if accountHandler.ConnectionManager != nil {
-			var authenticated context.Context
-			authenticated, err = accountHandler.App.SessionContext(ctx)
-			if err == nil {
-				err = accountHandler.ConnectionManager.ConfirmBackendBindings(authenticated)
-			}
-		}
-		return &pb.LoginRep{AccountId: accountID}, errcode.Public(err)
+	}
+
+	identity, err := accountHandler.App.Login(ctx, func(ctx context.Context) (string, error) {
+		return accountHandler.verifyLogin(ctx, req)
 	})
+	if err != nil {
+		return nil, errcode.Public(err)
+	}
+	accountID, err := clusterlink.ParseAccountID(identity.UserID)
+	if err != nil {
+		return nil, errcode.Public(err)
+	}
+
+	if accountHandler.ConnectionManager != nil {
+		var authenticatedCtx context.Context
+		authenticatedCtx, err = accountHandler.App.SessionContext(ctx)
+		if err == nil {
+			err = accountHandler.ConnectionManager.ConfirmBackendBindings(authenticatedCtx)
+		}
+	}
+	return &pb.LoginRep{AccountId: accountID}, errcode.Public(err)
 }
 
 // verifyLogin 将当前登录请求交给 account 验证，框架使用返回的账号 UID 绑定连接。
