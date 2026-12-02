@@ -38,7 +38,7 @@ type PlayerComponents struct {
 
 func (loader Loader) Load(role model.Role, data *LoadData, playerTime PlayerTime) (*PlayerComponents, error) {
 	if playerTime.BusinessNow == nil || playerTime.OnlineDuration == nil {
-		return nil, fmt.Errorf("玩家组件缺少业务时钟或在线计时器")
+		return nil, fmt.Errorf("player components require a game clock and an online timer")
 	}
 	order, err := ordered()
 	if err != nil {
@@ -55,7 +55,7 @@ func (loader Loader) Load(role model.Role, data *LoadData, playerTime PlayerTime
 	for _, f := range order {
 		module, err := f.restore(components, role, data)
 		if err != nil {
-			return nil, fmt.Errorf("恢复玩家组件 %s: %w", f.Name, err)
+			return nil, fmt.Errorf("restore player component %s: %w", f.Name, err)
 		}
 		if loader.BindServices != nil {
 			loader.BindServices(module)
@@ -75,7 +75,7 @@ func (loader Loader) Load(role model.Role, data *LoadData, playerTime PlayerTime
 // RefreshConfig 只在所属玩家循环内调用；每次只替换只读入口，背包和角色共用此地址。
 func (components *PlayerComponents) RefreshConfig() error {
 	if components.configSource == nil {
-		return fmt.Errorf("玩家缺少配置表资源")
+		return fmt.Errorf("player configuration tables are missing")
 	}
 	snapshot, err := components.configSource.Snapshot()
 	if err != nil {

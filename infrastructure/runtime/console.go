@@ -40,7 +40,7 @@ func console(application *app.App, resources *Resources) error {
 			}
 		}
 	}()
-	logger.Info("命令：status | clock [offset <时长> | set <RFC3339时间> | reset] | reload-tables <完整配置包目录> | stop；正常停服使用 stop")
+	logger.Info("Commands: status | clock [offset <duration> | set <RFC3339 time> | reset] | reload-tables <config bundle directory> | stop (graceful shutdown)")
 	for {
 		select {
 		case <-application.Done():
@@ -56,7 +56,7 @@ func console(application *app.App, resources *Resources) error {
 			switch command {
 			case "clock":
 				if err := clockCommand(resources.Clock, arg); err != nil {
-					logger.Warn("时钟命令执行失败", "error", err)
+					logger.Warn("Clock command failed", "error", err)
 				}
 			case "status":
 				// 主动查询的结果直接回到终端，日志等级调高时仍能查看。
@@ -65,7 +65,7 @@ func console(application *app.App, resources *Resources) error {
 				return stopServer(application, resources)
 			case "reload-tables":
 				if resources.Data == nil {
-					logger.Warn("当前服务未加载配置表")
+					logger.Warn("This service has no configuration tables loaded")
 					continue
 				}
 				manifest, err := gamedata.Manifest(strings.TrimSpace(arg))
@@ -75,12 +75,12 @@ func console(application *app.App, resources *Resources) error {
 					finish()
 				}
 				if err != nil {
-					logger.Error("重载失败，保留原配置；检查路径、清单和内容")
+					logger.Error("Table reload failed; keeping current configuration. Check the path, manifest, and contents")
 				} else {
-					logger.Info("重载完成；业务运行对象由项目决定是否更新")
+					logger.Info("Configuration tables reloaded")
 				}
 			default:
-				logger.Warn("未知命令")
+				logger.Warn("Unknown command")
 			}
 		}
 	}

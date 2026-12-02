@@ -44,7 +44,7 @@ func (databaseService *Service) Submit(ctx context.Context, key string, size int
 	return q.SubmitContext(ctx, func(task context.Context) error {
 		err := fn(databaseService.db.WithContext(task))
 		if err != nil {
-			observability.Logger(task).ErrorContext(task, "数据库任务失败", "component", "database", "stage", "execute", "kind", "database_error")
+			observability.Logger(task).ErrorContext(task, "Database task failed", "component", "database", "stage", "execute", "kind", "database_error")
 		}
 		return err
 	}, size)

@@ -35,7 +35,7 @@ func (pending *ReplyPushes) PostPush(message proto.Message) {
 	// 估入空消息的固定开销，防止大量空推送占满内部 RPC 信封。
 	pending.bytes += len(packet.Payload) + 32
 	if pending.bytes > 48*1024 {
-		pending.err = errors.New("本次请求附加的推送超过内部消息上限")
+		pending.err = errors.New("post-reply pushes exceed the internal message size limit")
 		return
 	}
 	pending.active.Pushes = append(pending.active.Pushes, packet)

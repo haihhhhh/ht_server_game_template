@@ -69,11 +69,11 @@ func drainResult(ctx context.Context, pending map[access.Identity]<-chan error, 
 			}
 		default:
 			unfinished++
-			observability.Logger(ctx).Error("等待下线通知到期", "component", "connection", "connection_id", id.ConnectionID)
+			observability.Logger(ctx).Error("Timed out waiting for disconnect notification", "component", "connection", "connection_id", id.ConnectionID)
 		}
 	}
 	if rejected == 0 && failed == 0 && unfinished == 0 {
 		return waitErr
 	}
-	return errors.Join(waitErr, fmt.Errorf("网关下线通知未入队 %d，执行失败 %d，仍待完成 %d", rejected, failed, unfinished))
+	return errors.Join(waitErr, fmt.Errorf("gateway disconnect notifications: %d rejected, %d failed, %d pending", rejected, failed, unfinished))
 }

@@ -36,7 +36,7 @@ func (feature Feature[T]) Get(components *PlayerComponents) (T, error) {
 		}
 	}
 	var zero T
-	return zero, fmt.Errorf("必需玩家组件 %q 尚未装配，请检查前置顺序", feature.name)
+	return zero, fmt.Errorf("required player component %q is missing; check initialization order", feature.name)
 }
 
 // Register 在 Go 包初始化时登记一次恢复方法。装配成功的组件自动参与 Tick、下线和保存。
@@ -55,7 +55,7 @@ func Register[T interface {
 				return nil, err
 			}
 			if result == zero {
-				return nil, fmt.Errorf("必需玩家组件 %s 恢复后为空", definition.Name)
+				return nil, fmt.Errorf("required player component %s is nil after restore", definition.Name)
 			}
 			return result, nil
 		},
@@ -72,7 +72,7 @@ var ordered = sync.OnceValues(func() ([]factory, error) {
 		next := -1
 		for i, f := range pending {
 			if seen[f.Name] {
-				return nil, fmt.Errorf("重复的玩家组件 %s", f.Name)
+				return nil, fmt.Errorf("duplicate player component %s", f.Name)
 			}
 			if seen[f.After] {
 				next = i
@@ -80,7 +80,7 @@ var ordered = sync.OnceValues(func() ([]factory, error) {
 			}
 		}
 		if next < 0 {
-			return nil, fmt.Errorf("玩家组件 %s 的前置组件 %s 缺失或存在循环依赖", pending[0].Name, pending[0].After)
+			return nil, fmt.Errorf("player component %s has a missing or cyclic dependency on %s", pending[0].Name, pending[0].After)
 		}
 		f := pending[next]
 		seen[f.Name] = true

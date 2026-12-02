@@ -96,7 +96,7 @@ func (bossService *Service) Close() error {
 	var failures []error
 	for scope, state := range bossService.states {
 		if err := bossService.closeBoss(ctx, state); err != nil {
-			slog.Error("Boss 停服收尾失败", "component", "world-boss", "scope", scope, "error", err)
+			slog.Error("Boss shutdown failed", "component", "world-boss", "scope", scope, "error", err)
 			failures = append(failures, fmt.Errorf("world: boss %q: %w", scope, err))
 		}
 	}

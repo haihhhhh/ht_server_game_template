@@ -2,6 +2,8 @@
 
 四个服务在读取配置前把 JSON 日志写到标准错误，实例字段为 `starting`。读取配置后，项目用 `slog` 写的日志和 Pitaya 日志共用该进程的日志输出，每条都带 `service` 和 `instance`。启动成功时还能看到本次 Pitaya 的 `server_id`。默认格式 JSON、等级 Info、控制台开启，文件输出关闭。
 
+框架和模板用简明英文写运行日志的 `msg`。同一事件使用固定文字，把实例、地址、请求编号等变化值放在独立字段里，方便搜索和过滤。第三方库的消息保留原文，敏感值沿用现有脱敏规则。代码注释用简体中文说明业务含义。
+
 ## 配置服务日志
 
 在对应服务的配置文件中修改 `log`，改完重启该服务。从模板根目录启动网关时，默认读取 [configs/gateway.json](../configs/gateway.json)。如果启动时传了 `-config`，请修改指定的文件。以下示例也开启文件输出，路径相对于进程工作目录，每个进程应使用独立文件。
@@ -23,7 +25,7 @@
 `log.format` 支持 `json`、`custom` 和 `text`。`custom` 按时间、等级、消息和字段排成一行；`log.source` 为 `true` 时，消息前会显示文件名和行号。例如：
 
 ```text
-[2026-11-24 10:30:15.042] [INFO] 服务已启动 {service : gateway} {instance : gw-1} {component : runtime}
+[2026-11-24 10:30:15.042] [INFO] Service started {service : gateway} {instance : gw-1} {component : runtime} {server_id : 94779a98-af61-41b7-941d-ba60dc571d14} {address : 127.0.0.1:3250}
 ```
 
 `log.level` 设置最低输出等级。常用值从低到高是 `debug`、`info`、`warn`、`error`。默认 `info`，启动进程时设置的 `HT_LOG_LEVEL` 优先于文件。等级过滤同时作用于业务日志和 Pitaya 日志。

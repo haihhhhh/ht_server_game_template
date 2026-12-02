@@ -22,7 +22,7 @@ func copySources(repo project, replace *strings.Replacer) error {
 	cmd.Stderr = os.Stderr
 	listing, err := cmd.Output()
 	if err != nil {
-		return fmt.Errorf("读取 %s 的源码清单: %w", repo.source, err)
+		return fmt.Errorf("list source files in %s: %w", repo.source, err)
 	}
 	for _, name := range strings.Split(string(listing), "\x00") {
 		if name == "" {
@@ -30,7 +30,7 @@ func copySources(repo project, replace *strings.Replacer) error {
 		}
 		rel := filepath.FromSlash(name)
 		if !filepath.IsLocal(rel) {
-			return fmt.Errorf("无效源路径 %s", rel)
+			return fmt.Errorf("invalid source path: %s", rel)
 		}
 		err = copyFile(repo.source, repo.target, rel, replace)
 		if errors.Is(err, os.ErrNotExist) {
@@ -50,7 +50,7 @@ func copyFile(source, target, rel string, replace *strings.Replacer) error {
 		return err
 	}
 	if !info.Mode().IsRegular() {
-		return fmt.Errorf("仅支持普通源文件：%s", src)
+		return fmt.Errorf("expected a regular source file: %s", src)
 	}
 	data, err := os.ReadFile(src)
 	if err != nil {
@@ -89,7 +89,7 @@ func checkReferences(projects []project, oldModule, newModule string) error {
 					content = strings.ReplaceAll(content, newModule, "")
 				}
 				if strings.Contains(content, oldModule) {
-					return fmt.Errorf("文件仍引用旧 module：%s", file)
+					return fmt.Errorf("file still references the old module: %s", file)
 				}
 			}
 			return nil

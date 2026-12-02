@@ -25,24 +25,24 @@ type LoginChannels struct {
 
 func NewLoginChannels(channels []LoginChannel, allowTestLogin bool, verifiers map[string]ChannelVerifier) (*LoginChannels, error) {
 	if len(channels) == 0 {
-		return nil, errors.New("account: 必须配置至少一个登录渠道")
+		return nil, errors.New("account: configure at least one login channel")
 	}
 	verifierByChannelID := make(map[uint32]ChannelVerifier, len(channels))
 	for _, channel := range channels {
 		if channel.ChannelID == 0 {
-			return nil, errors.New("account: channel_id 必须大于 0")
+			return nil, errors.New("account: channel_id must be greater than zero")
 		}
 		if _, exists := verifierByChannelID[channel.ChannelID]; exists {
-			return nil, fmt.Errorf("account: 渠道编号 %d 重复", channel.ChannelID)
+			return nil, fmt.Errorf("account: duplicate channel ID %d", channel.ChannelID)
 		}
 		verify := verifiers[channel.Verifier]
 		if channel.Verifier == "" {
 			if !allowTestLogin {
-				return nil, fmt.Errorf("account: 渠道 %d 未配置凭据验证器，且当前部署不允许手输登录", channel.ChannelID)
+				return nil, fmt.Errorf("account: channel %d has no credential verifier and test login is disabled", channel.ChannelID)
 			}
 			verify = nil
 		} else if verify == nil {
-			return nil, fmt.Errorf("account: 渠道 %d 的验证器 %q 未注册", channel.ChannelID, channel.Verifier)
+			return nil, fmt.Errorf("account: channel %d uses unregistered verifier %q", channel.ChannelID, channel.Verifier)
 		}
 		verifierByChannelID[channel.ChannelID] = verify
 	}

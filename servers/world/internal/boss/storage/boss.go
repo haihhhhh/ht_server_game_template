@@ -33,14 +33,14 @@ func Save(dbService *database.Service, value model.WorldBoss) (<-chan error, err
 	done, err := dbService.Submit(batch, value.Scope, 512, func(db *gorm.DB) error {
 		err := db.Clauses(clause.OnConflict{DoUpdates: clause.AssignmentColumns([]string{"hp"})}).Create(&value).Error
 		if err != nil {
-			log.Error("公共状态写入失败", "kind", "database_error")
+			log.Error("Failed to save boss state", "kind", "database_error")
 		} else {
-			log.Debug("公共状态保存执行完成")
+			log.Debug("Boss state saved")
 		}
 		return err
 	})
 	if err != nil {
-		log.Error("公共状态保存未入队", "kind", "queue_rejected")
+		log.Error("Failed to enqueue boss state save", "kind", "queue_rejected")
 	}
 	return done, err
 }

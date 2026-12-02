@@ -46,7 +46,7 @@ func (playerSessionRPC *PlayerSessionRPC) closeSessions(ctx context.Context) err
 			binding, bound, err := playerSessionRPC.PlayerManager.RetireBinding(accountID, entry.assignment, nil)
 			if err != nil {
 				entry.mu.Unlock()
-				failures = append(failures, fmt.Errorf("账号 %d 的退出归属不匹配: %w", accountID, err))
+				failures = append(failures, fmt.Errorf("logout ownership mismatch for account %d: %w", accountID, err))
 				continue
 			}
 			playerSessionRPC.startExit(context.Background(), accountID, entry, entry.assignment, binding, bound)
@@ -61,7 +61,7 @@ func (playerSessionRPC *PlayerSessionRPC) closeSessions(ctx context.Context) err
 				failures = append(failures, entry.exitErr)
 			}
 		case <-ctx.Done():
-			return errors.Join(append(failures, fmt.Errorf("玩家归属收尾未完成: %w", ctx.Err()))...)
+			return errors.Join(append(failures, fmt.Errorf("player ownership cleanup incomplete: %w", ctx.Err()))...)
 		}
 	}
 	return errors.Join(failures...)

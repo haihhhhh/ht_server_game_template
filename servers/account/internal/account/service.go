@@ -63,7 +63,7 @@ func (accountService *Service) Login(ctx context.Context, channelID uint32, user
 		return 0, err
 	}
 	if accountService.LoginChannels == nil {
-		return 0, errors.New("account: 登录渠道未配置")
+		return 0, errors.New("account: login channels are not configured")
 	}
 	id, err := accountService.LoginChannels.Verify(ctx, channelID, username, credential)
 	if err != nil {

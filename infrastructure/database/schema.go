@@ -18,14 +18,14 @@ func migrateTables(ctx context.Context, db *gorm.DB, models []any) error {
 		connection = connection.Session(&gorm.Session{NewDB: true})
 		var lockName string
 		if err := connection.Raw("SELECT CONCAT('ht-schema:', SHA1(LOWER(DATABASE())))").Row().Scan(&lockName); err != nil {
-			return fmt.Errorf("读取数据库迁移锁名称失败: %w", err)
+			return fmt.Errorf("read database migration lock name: %w", err)
 		}
 		var acquired sql.NullInt64
 		if err := connection.Raw("SELECT GET_LOCK(?, 5)", lockName).Row().Scan(&acquired); err != nil {
-			return fmt.Errorf("等待数据库迁移锁失败: %w", err)
+			return fmt.Errorf("wait for database migration lock: %w", err)
 		}
 		if !acquired.Valid || acquired.Int64 != 1 {
-			return errors.New("未取得数据库迁移锁，停止启动")
+			return errors.New("startup aborted: database migration lock not acquired")
 		}
 		defer func() {
 			// 启动超时后仍尝试释放；释放失败会使 Open 失败并关闭连接池。
@@ -34,15 +34,15 @@ func migrateTables(ctx context.Context, db *gorm.DB, models []any) error {
 			var released sql.NullInt64
 			releaseErr := connection.WithContext(releaseContext).Raw("SELECT RELEASE_LOCK(?)", lockName).Row().Scan(&released)
 			if releaseErr != nil {
-				migrationErr = errors.Join(migrationErr, fmt.Errorf("释放数据库迁移锁失败: %w", releaseErr))
+				migrationErr = errors.Join(migrationErr, fmt.Errorf("release database migration lock: %w", releaseErr))
 			} else if !released.Valid || released.Int64 != 1 {
-				migrationErr = errors.Join(migrationErr, errors.New("数据库迁移锁释放未确认"))
+				migrationErr = errors.Join(migrationErr, errors.New("database migration lock release unconfirmed"))
 			}
 		}()
 		schemaDB := connection.Set("gorm:table_options", "ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin")
 		for _, tableModel := range models {
 			if err := schemaDB.AutoMigrate(tableModel); err != nil {
-				return fmt.Errorf("迁移数据表 %T 失败: %w", tableModel, err)
+				return fmt.Errorf("migrate table for %T: %w", tableModel, err)
 			}
 		}
 		return ctx.Err()

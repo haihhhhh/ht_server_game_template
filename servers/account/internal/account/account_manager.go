@@ -284,7 +284,7 @@ func (accountManager *AccountManager) save(onlineAccount *Account) error {
 		onlineAccount.submittedStatus = status
 		onlineAccount.lastSave = done
 	} else {
-		slog.Error("账号保存未入队", "component", "account", "stage", "enqueue")
+		slog.Error("Failed to enqueue account save", "component", "account", "stage", "enqueue")
 	}
 	return err
 }

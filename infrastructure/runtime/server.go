@@ -35,7 +35,7 @@ func Run(serviceType string, baseConfig config.Base, build func(*Resources) (*ap
 	defer func() {
 		slog.SetDefault(previousLogger)
 		if closeErr := logOutput.Close(); closeErr != nil {
-			slog.Error("日志文件关闭失败，请检查磁盘和文件系统状态。", "component", "logging")
+			slog.Error("Failed to close log file; check disk and file system", "component", "logging")
 		}
 	}()
 	slog.SetDefault(logger)
@@ -100,7 +100,7 @@ func Run(serviceType string, baseConfig config.Base, build func(*Resources) (*ap
 	if err = application.Start(context.Background()); err != nil {
 		return err
 	}
-	logger.Info("服务已启动", "component", "runtime", "server_id", application.ServerID(), "address", application.Address())
+	logger.Info("Service started", "component", "runtime", "server_id", application.ServerID(), "address", application.Address())
 	err = console(application, resources)
 	stopped = err == nil
 	return err

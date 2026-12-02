@@ -83,7 +83,7 @@ func (connectionManager *Manager) enterRole(ctx context.Context, client *connect
 		return err
 	}
 	if reply.GetState().GetRoleId() <= 0 {
-		return errors.New("进入角色未返回有效角色")
+		return errors.New("game entry returned an invalid role")
 	}
 	client.enteredRole = true
 	return nil

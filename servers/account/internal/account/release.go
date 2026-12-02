@@ -32,7 +32,7 @@ func (accountManager *AccountManager) beginRelease(accountID int64, accountEntry
 	go func() {
 		defer func() {
 			if recover() != nil {
-				slog.Error("账号退出任务发生异常",
+				slog.Error("Account logout task panicked",
 					"component", "account", "account_id", accountID,
 					"kind", "panic", "stack", string(debug.Stack()))
 			}
@@ -49,7 +49,7 @@ func (accountManager *AccountManager) beginRelease(accountID int64, accountEntry
 		}
 		defer accountManager.releaseOwnership(accountID, accountEntry)
 		if err := accountManager.saveBeforeRelease(accountID, accountEntry); err != nil {
-			slog.Error("账号退出保存未确认，继续释放归属",
+			slog.Error("Account logout save unconfirmed; proceeding with ownership release",
 				"component", "account", "stage", "leave", "account_id", accountID)
 		}
 	}()
@@ -61,7 +61,7 @@ func (accountManager *AccountManager) saveBeforeRelease(accountID int64, account
 	defer func() {
 		if recover() != nil {
 			err = errors.New("account: final save panic")
-			slog.Error("账号最后保存发生异常",
+			slog.Error("Final account save panicked",
 				"component", "account", "stage", "leave", "account_id", accountID,
 				"kind", "panic", "stack", string(debug.Stack()))
 		}
@@ -82,7 +82,7 @@ func (accountManager *AccountManager) releaseOwnership(accountID int64, accountE
 		if err == nil {
 			break
 		}
-		slog.Error("账号归属释放未确认，稍后重试",
+		slog.Error("Account ownership release unconfirmed; will retry",
 			"component", "account", "stage", "release", "account_id", accountID,
 			"allocation_id", accountEntry.assignment.AllocationID,
 			"retry_seconds", ownershipReleaseInterval.Seconds())
@@ -105,7 +105,7 @@ func (accountManager *AccountManager) releaseAssignment(assignment placement.Ass
 	defer func() {
 		if recover() != nil {
 			err = errors.New("account: ownership release panic")
-			slog.Error("账号归属释放发生异常，保留退出标记",
+			slog.Error("Account ownership release panicked; retaining logout marker",
 				"component", "account", "stage", "release", "account_id", assignment.Scope,
 				"kind", "panic", "stack", string(debug.Stack()))
 		}

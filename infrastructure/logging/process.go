@@ -18,7 +18,7 @@ func Run(service string, run func() error) (code int) {
 		}
 	}()
 	if err := run(); err != nil {
-		slog.Error("服务退出", "component", "main", "error", err)
+		slog.Error("Service exited with an error", "component", "main", "error", err)
 		return 1
 	}
 	return 0
@@ -26,5 +26,5 @@ func Run(service string, run func() error) (code int) {
 
 // Panic 只记录位置，不记录可能包含凭据或业务载荷的 panic 值。
 func Panic(component string) {
-	slog.Error("执行发生异常", "component", component, "kind", "panic", "stack", string(debug.Stack()))
+	slog.Error("Recovered from panic", "component", component, "kind", "panic", "stack", string(debug.Stack()))
 }

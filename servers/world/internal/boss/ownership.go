@@ -108,7 +108,7 @@ func (bossService *Service) releaseFailedClaim(candidate placement.Assignment, p
 			bossService.mu.Unlock()
 			return
 		}
-		slog.Error("Boss 准备失败后的归属清理未完成，稍后重试", "scope", candidate.Scope, "error", err)
+		slog.Error("Failed to release boss ownership after setup failed; will retry", "scope", candidate.Scope, "error", err)
 		time.Sleep(3 * time.Second)
 	}
 }

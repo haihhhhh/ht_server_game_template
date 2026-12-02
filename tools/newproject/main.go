@@ -47,7 +47,7 @@ func script(dir, name string) error {
 func create(module string) error {
 	valid := regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)+$`)
 	if !valid.MatchString(module) || strings.Contains(module, "..") {
-		return errors.New("请输入完整 Go module 名称，例如 git.example.com/game/mygame")
+		return errors.New("provide a full Go module path, for example git.example.com/game/mygame")
 	}
 	source, err := os.Getwd()
 	if err != nil {
@@ -55,7 +55,7 @@ func create(module string) error {
 	}
 	sourceFile := filepath.Join(source, "go.mod")
 	if _, err = os.Stat(sourceFile); err != nil {
-		return errors.New("请在模板根目录执行")
+		return errors.New("run from the template root directory")
 	}
 	goExe := filepath.Join(runtime.GOROOT(), "bin", "go")
 	if runtime.GOOS == "windows" {
@@ -69,11 +69,11 @@ func create(module string) error {
 	}
 	value, err := command(source, goExe, "list", "-m").Output()
 	if err != nil {
-		return fmt.Errorf("读取模板 module: %w", err)
+		return fmt.Errorf("read template module path: %w", err)
 	}
 	templateModule := strings.TrimSpace(string(value))
 	if module == templateModule {
-		return errors.New("新项目的 module 不能与模板相同")
+		return errors.New("project module path must differ from the template module path")
 	}
 	sourceName := path.Base(templateModule)
 	sourcePrefix := strings.TrimSuffix(sourceName, "_template")
@@ -82,7 +82,7 @@ func create(module string) error {
 		projectName = path.Base(path.Dir(module))
 	}
 	if !filepath.IsLocal(projectName) {
-		return errors.New("无效的项目目录名")
+		return errors.New("invalid project directory name")
 	}
 	parent := filepath.Dir(source)
 	projects := []project{
@@ -93,10 +93,10 @@ func create(module string) error {
 	for _, repo := range projects {
 		info, statErr := os.Stat(repo.source)
 		if statErr != nil || !info.IsDir() {
-			return fmt.Errorf("缺少源目录 %s", repo.source)
+			return fmt.Errorf("source directory missing: %s", repo.source)
 		}
 		if _, statErr = os.Lstat(repo.target); !errors.Is(statErr, os.ErrNotExist) {
-			return fmt.Errorf("目标目录已存在或无法访问：%s", repo.target)
+			return fmt.Errorf("target directory already exists or is inaccessible: %s", repo.target)
 		}
 	}
 	suffix := ""
@@ -106,7 +106,7 @@ func create(module string) error {
 	tools := []string{"protoc" + suffix, "protoc-gen-go" + suffix}
 	for _, tool := range tools {
 		if _, err = os.Stat(filepath.Join(source, ".tools", "protobuf", "bin", tool)); err != nil {
-			return errors.New("模板尚未准备协议工具，请先运行 Install-ProtocolTools")
+			return errors.New("protocol tools missing; run Install-ProtocolTools first")
 		}
 	}
 	replace := strings.NewReplacer(templateModule, module, sourcePrefix+"_protocol", projectName+"_protocol", sourcePrefix+"_tables", projectName+"_tables", sourceName, projectName)
@@ -114,12 +114,12 @@ func create(module string) error {
 		if err = os.Mkdir(repo.target, 0755); err != nil {
 			return err
 		}
-		slog.Info("已创建项目目录", "path", repo.target)
+		slog.Info("Created project directory", "path", repo.target)
 		if err = run(repo.target, "git", "init", "-q"); err != nil {
 			return err
 		}
 		if err = copySources(repo, replace); err != nil {
-			return fmt.Errorf("复制源码到 %s 未完成，请检查已创建的目录后重新创建: %w", repo.target, err)
+			return fmt.Errorf("failed to copy sources to %s; check the created directories before retrying: %w", repo.target, err)
 		}
 	}
 	target := projects[0].target
@@ -130,18 +130,18 @@ func create(module string) error {
 		}
 	}
 	if err = script(target, "Generate-Protocol"); err != nil {
-		return fmt.Errorf("协议生成失败，可在 %s 重新运行 Generate-Protocol: %w", target, err)
+		return fmt.Errorf("protocol generation failed; rerun Generate-Protocol in %s: %w", target, err)
 	}
 	if err = script(target, "Generate-Tables"); err != nil {
-		return fmt.Errorf("表格生成失败，可在 %s 重新运行 Generate-Tables: %w", target, err)
+		return fmt.Errorf("table generation failed; rerun Generate-Tables in %s: %w", target, err)
 	}
 	if err = checkReferences(projects, templateModule, module); err != nil {
 		return err
 	}
 	if err = script(target, "Build"); err != nil {
-		return fmt.Errorf("构建失败，可在 %s 重新运行 Build: %w", target, err)
+		return fmt.Errorf("build failed; rerun Build in %s: %w", target, err)
 	}
-	slog.Info("项目已创建并通过编译", "path", target)
+	slog.Info("Project created and built successfully", "path", target)
 	return nil
 }
 func main() {

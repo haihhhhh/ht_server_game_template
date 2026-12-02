@@ -23,7 +23,7 @@ var handlers = make(map[reflect.Type]handler)
 func RegisterAction[T Module, Q proto.Message, R proto.Message](feature Feature[T], run func(T, context.Context, Q) (R, error)) {
 	key := reflect.TypeOf((*Q)(nil)).Elem()
 	if _, exists := handlers[key]; exists {
-		panic("重复注册玩家请求：" + key.String())
+		panic("duplicate player request registration: " + key.String())
 	}
 	handlers[key] = func(ctx context.Context, components *PlayerComponents, request proto.Message) (proto.Message, error) {
 		module, err := feature.Get(components)

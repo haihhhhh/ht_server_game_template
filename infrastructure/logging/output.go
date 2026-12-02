@@ -42,7 +42,7 @@ func (w *outputWriter) Write(p []byte) (int, error) {
 		now := time.Now()
 		if w.lastWarning.IsZero() || now.Sub(w.lastWarning) >= time.Minute {
 			w.lastWarning = now
-			_, _ = io.WriteString(w.stderr, "日志输出失败，请检查磁盘、权限和文件占用；文件失败时日志转至标准错误输出。\n")
+			_, _ = io.WriteString(w.stderr, "Log output failed; check disk space, permissions, and file locks. Failed file writes are redirected to stderr.\n")
 		}
 		return 0, errors.Join(failures...)
 	}

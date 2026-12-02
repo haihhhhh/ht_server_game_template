@@ -83,7 +83,7 @@ func (resources *Resources) discoveryClient(baseConfig config.Base) (*clientv3.C
 
 func (resources *Resources) OpenIDGenerator(baseConfig config.Base) (*idgen.Generator, error) {
 	if resources.idGenerator != nil {
-		return nil, errors.New("发号器已装配")
+		return nil, errors.New("ID generator already configured")
 	}
 	client, err := resources.discoveryClient(baseConfig)
 	if err != nil {
@@ -119,7 +119,7 @@ func (resources *Resources) OpenOwnerRegistry(baseConfig config.Base, namespace 
 func (resources *Resources) closeUnstarted() {
 	if resources.DB != nil {
 		if err := resources.DB.Close(); err != nil {
-			resources.Logger.Error("数据库资源关闭失败", "component", "runtime")
+			resources.Logger.Error("Failed to close database resources", "component", "runtime")
 		}
 	}
 }
@@ -127,7 +127,7 @@ func (resources *Resources) closeUnstarted() {
 func (resources *Resources) closeDiscovery() {
 	if resources.discovery != nil {
 		if err := resources.discovery.Close(); err != nil {
-			resources.Logger.Error("归属客户端关闭失败", "component", "runtime")
+			resources.Logger.Error("Failed to close ownership registry client", "component", "runtime")
 		}
 	}
 }

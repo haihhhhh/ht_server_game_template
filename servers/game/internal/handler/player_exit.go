@@ -62,7 +62,7 @@ func (playerSessionRPC *PlayerSessionRPC) startExit(ctx context.Context, account
 		defer func() {
 			if recovered := recover(); recovered != nil {
 				entry.exitErr = fmt.Errorf("Player: exit panic: %v", recovered)
-				slog.Error("玩家退出异常，保留退出条目", "account_id", accountID, "stack", string(debug.Stack()))
+				slog.Error("Player logout panicked; retaining logout entry", "account_id", accountID, "stack", string(debug.Stack()))
 			}
 		}()
 		entry.saved = true
@@ -77,7 +77,7 @@ func (playerSessionRPC *PlayerSessionRPC) startExit(ctx context.Context, account
 			if err := playerSessionRPC.releaseAssignment(assignment); err == nil {
 				break
 			} else {
-				slog.Error("玩家归属释放失败，后台稍后重试", "account_id", accountID, "allocation_id", assignment.AllocationID, "error", err, "retry_seconds", 3)
+				slog.Error("Failed to release player ownership; will retry", "account_id", accountID, "allocation_id", assignment.AllocationID, "error", err, "retry_seconds", 3)
 			}
 			time.Sleep(3 * time.Second)
 		}

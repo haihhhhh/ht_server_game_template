@@ -43,7 +43,7 @@ func (accountRepository *repository) FindOrCreate(ctx context.Context, id Identi
 		}
 	}
 	if accountRepository.IDGenerator == nil {
-		return nil, errors.New("账号发号器未配置")
+		return nil, errors.New("account ID generator is not configured")
 	}
 	accountID, err := accountRepository.IDGenerator.Next()
 	if err != nil {

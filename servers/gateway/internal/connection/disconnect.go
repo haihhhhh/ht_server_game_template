@@ -48,12 +48,12 @@ func (connectionManager *Manager) enqueueDisconnectLocked(accountID int64, slot 
 			return slot.notifyClosed(ctx, connectionManager.notifyDisconnect)
 		})
 		if closeErr != nil {
-			observability.Logger(ctx).Error("下线通知未确认，保留后端归属", "component", "connection", "stage", "disconnect", "kind", "rpc_unconfirmed", "connection_id", id.ConnectionID, "error", closeErr)
+			observability.Logger(ctx).Error("Disconnect notification unconfirmed; retaining backend ownership", "component", "connection", "stage", "disconnect", "kind", "rpc_unconfirmed", "connection_id", id.ConnectionID, "error", closeErr)
 		}
 		return closeErr
 	}, 512)
 	if err != nil {
-		observability.Logger(batch).Error("下线通知未入队，保留后端归属", "component", "connection", "stage", "enqueue", "kind", "queue_rejected", "connection_id", id.ConnectionID)
+		observability.Logger(batch).Error("Failed to enqueue disconnect notification; retaining backend ownership", "component", "connection", "stage", "enqueue", "kind", "queue_rejected", "connection_id", id.ConnectionID)
 		return err
 	}
 	connectionManager.closing[id] = done

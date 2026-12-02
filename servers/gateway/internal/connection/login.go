@@ -123,7 +123,7 @@ func (connectionManager *Manager) closePrevious(ctx context.Context, old cluster
 		return err
 	}
 	if err = connectionManager.App.RPCTo(ctx, old.Gateway, "gateway.Connections.Replace", new(wrappers.BytesValue), requestPacket); err != nil {
-		observability.Logger(ctx).Warn("旧网关连接关闭未确认，新绑定保持生效", "component", "connection", "stage", "replace")
+		observability.Logger(ctx).Warn("Old gateway connection closure unconfirmed; new binding remains active", "component", "connection", "stage", "replace")
 	}
 	return nil
 }

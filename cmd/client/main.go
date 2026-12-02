@@ -34,7 +34,7 @@ func run() error {
 	useExp := flag.Int64("use-exp-item", 0, "使用经验道具数量，零表示不调用")
 	flag.Parse()
 	if *channelID == 0 || *channelID > math.MaxUint32 {
-		return errors.New("请用 -channel-id 指定 1 到 4294967295 之间的渠道 ID")
+		return errors.New("set -channel-id to a value between 1 and 4294967295")
 	}
 	loginRequest := &pb.LoginReq{
 		ChannelId:  uint32(*channelID),
@@ -42,7 +42,7 @@ func run() error {
 		Credential: os.Getenv("HT_LOGIN_CREDENTIAL"),
 	}
 	if loginRequest.Username == "" && loginRequest.Credential == "" {
-		return errors.New("请用 -username 指定内网用户名，或通过 HT_LOGIN_CREDENTIAL 提供登录凭据")
+		return errors.New("set -username for a test login or provide credentials in HT_LOGIN_CREDENTIAL")
 	}
 	catalog, err := pb.NewProtocolCatalog()
 	if err != nil {
@@ -139,7 +139,7 @@ func run() error {
 				if e = proto.Unmarshal(m.Data, &failure); e != nil {
 					return e
 				}
-				return fmt.Errorf("业务请求失败：%s", failure.Code)
+				return fmt.Errorf("request failed: %s", failure.Code)
 			}
 			expected, ok := catalog.MessageID(reply)
 			if !ok || expected != number {

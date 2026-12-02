@@ -243,7 +243,7 @@ func (playerManager *PlayerManager) release(accountID int64, playerEntry *online
 			if playerEntry.state.ready && playerEntry.state.profile != nil {
 				logger = logger.With("role_id", playerEntry.state.profile.Role().ID)
 			}
-			logger.Error("退出保存未确认，按策略释放", "kind", "save_unconfirmed")
+			logger.Error("Logout save unconfirmed; releasing player state", "kind", "save_unconfirmed")
 		}
 		playerEntry.saved = err == nil
 	}()

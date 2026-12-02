@@ -44,22 +44,22 @@ func (saver *Saver) SubmitChanges(dbService *database.Service, accountID, roleID
 		for i, job := range jobs {
 			if err := job.Write(db); err != nil {
 				failures = append(failures, err)
-				log.Error("玩家组件保存失败", "component", names[i], "stage", "write", "kind", "database_error")
+				log.Error("Player component save failed", "component", names[i], "stage", "write", "kind", "database_error")
 			}
 		}
 		if len(failures) > 0 {
-			log.Error("玩家模块保存失败", "component", "player", "stage", "write", "failed_modules", len(failures))
+			log.Error("One or more player modules failed to save", "component", "player", "stage", "write", "failed_modules", len(failures))
 			return errors.New("Player: module save failed")
 		}
-		log.Debug("玩家保存执行完成", "component", "player", "stage", "write", "modules", len(jobs))
+		log.Debug("Player save completed", "component", "player", "stage", "write", "modules", len(jobs))
 		return nil
 	})
 	if err != nil {
-		log.Error("玩家保存未入队", "component", "player", "stage", "enqueue", "kind", "queue_rejected")
+		log.Error("Failed to enqueue player save", "component", "player", "stage", "enqueue", "kind", "queue_rejected")
 		return err
 	}
 	saver.LastSubmitted = done
-	log.Debug("玩家保存已入队", "component", "player", "stage", "enqueue", "modules", len(jobs))
+	log.Debug("Player save queued", "component", "player", "stage", "enqueue", "modules", len(jobs))
 	for _, module := range changed {
 		module.OnSaveQueued()
 	}

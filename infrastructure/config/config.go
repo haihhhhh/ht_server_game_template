@@ -131,7 +131,7 @@ func (c Base) ValidateDatabase() error {
 		return errors.New("config: invalid database queue count")
 	}
 	if c.DSN == "" {
-		return errors.New("config: 请在当前服务的配置文件填写 mysql_dsn，或设置 HT_MYSQL_DSN")
+		return errors.New("config: set mysql_dsn in the service configuration or set HT_MYSQL_DSN")
 	}
 	if parsed, err := mysql.ParseDSN(c.DSN); err != nil || parsed.DBName == "" {
 		return errors.New("config: invalid MySQL DSN or missing database name")
