@@ -37,6 +37,9 @@ func (accountsHandler *AccountSessionRPC) queueSessionCommand(ctx context.Contex
 	if err != nil {
 		return nil, err
 	}
+	if reply == nil {
+		return clusterlink.Encode(clusterlink.Reply{})
+	}
 	return clusterlink.EncodeReply(reply.(proto.Message))
 }
 
@@ -83,15 +86,7 @@ func (accountsHandler *AccountSessionRPC) executeSessionCommand(ctx context.Cont
 		return reply, nil
 	case clusterlink.CheckGameEntry:
 		req := request.(*pb.EnterReq)
-		role, entryErr := accountsHandler.RoleService.CheckGameEntry(ctx, accountID, req.Zone, req.RoleId)
-		if entryErr != nil {
-			return nil, entryErr
-		}
-		reply := &pb.ListRolesRep{}
-		if role != nil {
-			reply.Roles = append(reply.Roles, roleInfo(role))
-		}
-		return reply, nil
+		return nil, accountsHandler.RoleService.CheckGameEntry(ctx, accountID, req.Zone, req.RoleId)
 	default:
 		return nil, access.ErrForbidden
 	}

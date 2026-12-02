@@ -37,7 +37,7 @@ func (connectionManager *Manager) checkAccountBinding(ctx context.Context, clien
 }
 
 func (connectionManager *Manager) checkGameEntry(ctx context.Context, client *connection, req *pb.EnterReq) error {
-	return connectionManager.callBoundAccount(ctx, client, clusterlink.CheckGameEntry, req, new(pb.ListRolesRep))
+	return connectionManager.callBoundAccount(ctx, client, clusterlink.CheckGameEntry, req, nil)
 }
 
 // callBoundAccount 向当前连接已绑定的 account 节点发送指令。调用方持有该账号的执行权。
@@ -63,6 +63,12 @@ func (connectionManager *Manager) callBoundAccount(ctx context.Context, client *
 	var result clusterlink.Reply
 	if err = clusterlink.Decode(out, &result); err != nil {
 		return err
+	}
+	if reply == nil {
+		if len(result.Payload) != 0 {
+			return access.ErrForbidden
+		}
+		return nil
 	}
 	return result.DecodeInto(reply)
 }

@@ -27,29 +27,6 @@ func (roleService *Service) ListRolesInZone(ctx context.Context, accountID int64
 	if _, exists := roleService.findZone(zone); !exists {
 		return nil, access.ErrForbidden
 	}
-	return roleService.queryRolesInZone(ctx, accountID, zone, roleID)
-}
-
-// CheckGameEntry 要求区服已开放。未指定角色时只检查区服，选角或建档由后续进入流程处理。
-func (roleService *Service) CheckGameEntry(ctx context.Context, accountID int64, zone string, roleID int64) (*model.Role, error) {
-	if err := roleService.requireOpenZone(zone); err != nil {
-		return nil, err
-	}
-	if roleID == 0 {
-		return nil, nil
-	}
-	roles, err := roleService.queryRolesInZone(ctx, accountID, zone, roleID)
-	if err != nil {
-		return nil, err
-	}
-	if len(roles) != 1 || roles[0].Status != model.Normal {
-		return nil, errcode.RoleForbidden()
-	}
-	return &roles[0], nil
-}
-
-// queryRolesInZone 只访问当前账号在指定区服的角色。roleID 非零时只读取该角色。
-func (roleService *Service) queryRolesInZone(ctx context.Context, accountID int64, zone string, roleID int64) ([]model.Role, error) {
 	if accountID <= 0 || roleID < 0 {
 		return nil, access.ErrForbidden
 	}
@@ -69,6 +46,33 @@ func (roleService *Service) queryRolesInZone(ctx context.Context, accountID int6
 		return nil, access.ErrForbidden
 	}
 	return values, nil
+}
+
+// CheckGameEntry 检查区服是否开放。指定角色时，同时确认角色归属和可用状态。
+func (roleService *Service) CheckGameEntry(ctx context.Context, accountID int64, zone string, roleID int64) error {
+	if err := roleService.requireOpenZone(zone); err != nil {
+		return err
+	}
+	if roleID == 0 {
+		return nil
+	}
+	if accountID <= 0 || roleID < 0 {
+		return access.ErrForbidden
+	}
+	allowed, err := database.RunAndWait(ctx, roleService.DB, database.AccountKey(accountID), 256, func(db *gorm.DB) (bool, error) {
+		var role model.Role
+		result := db.Select("status").
+			Where("id = ? AND account_id = ? AND zone = ?", roleID, accountID, zone).
+			Find(&role)
+		return result.RowsAffected == 1 && role.Status == model.Normal, result.Error
+	})
+	if err != nil {
+		return err
+	}
+	if !allowed {
+		return errcode.RoleForbidden()
+	}
+	return nil
 }
 
 // RolesInConfiguredZones 一次读取选服页所需的角色摘要，每个区沿用角色列表的显示顺序。
