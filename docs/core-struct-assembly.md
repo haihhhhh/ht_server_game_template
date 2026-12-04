@@ -1,6 +1,6 @@
 # 四个服务的核心结构体怎样组装
 
-启动 game 时就有 `PlayerManager`。玩家选好角色、成功进入后，game 才会有这个角色的 `Player` 和背包。下面这张图把两种对象放在一起，看一次登录会用到哪些服务，以及玩家自己的组件挂在哪里。
+启动 game 时就有 `PlayerManager`。玩家首次进入时，管理器先建立条目和空的 `Player`。等角色数据加载、背包等组件恢复并完成进入回调后，这个玩家才可以处理普通请求。
 
 实线表示创建、持有或管理生命周期，虚线表示使用同一进程中的对象，粗线表示通过 Pitaya 和 NATS 发出的跨进程 RPC。图顶的 `App`、`Host` 和 Pitaya 在四个服务进程中各有一份。[框架的 App、Host 与 Pitaya 装配图](https://github.com/haihhhhh/ht_server_frame/blob/master/docs/architecture/01-modules.md)
 
@@ -17,29 +17,30 @@ flowchart TB
     end
 
     subgraph GW["gateway · 客户端连接"]
-        L["handler.Account<br/>客户端登录入口"]
+        L["handler.Account.Login"]
         C["connection.Manager"]
         E["accountEntry<br/>当前连接与后端绑定"]
         L -.-> C
-        C --> E
+        C -->|users| E
     end
     subgraph AC["account · 账号与角色档案"]
         V["CredentialRPC"] -.-> AS["account.Service<br/>验证凭据、查号建号"]
         AR["AccountSessionRPC"] -.-> AM["AccountManager"]
         AR -.-> RS["roles.Service<br/>区服与角色档案"]
-        AM --> SL["accountSlot<br/>在线 Account 与账号循环"]
+        AM -->|users| SL["accountSlot<br/>在线 Account 与账号循环"]
     end
     subgraph GM["game · 在线角色"]
-        GS["PlayerSessionsLifecycle<br/>绑定收尾与停服"] --> GR["PlayerSessionRPC<br/>核对绑定、分发请求"]
+        GS["PlayerSessionsLifecycle<br/>绑定收尾与停服"] -->|Sessions| GR["PlayerSessionRPC<br/>核对绑定、分发请求"]
         GR -.-> PM["PlayerManager"]
-        PM --> PE["onlinePlayerEntry<br/>玩家循环"]
-        PE --> P["Player"]
-        P --> PC["PlayerComponents"]
+        PM -->|onlinePlayersByAccount| PE["onlinePlayerEntry<br/>玩家循环"]
+        PE -->|state| P["Player"]
+        P -.->|playerManager，主动推送时使用| PM
+        P -->|components| PC["modules.PlayerComponents"]
         PC --> INV["inventory.Module<br/>背包"]
         PC --> PF["profile.Module<br/>角色资料"]
         PC --> OS["onlinestats.Module<br/>在线统计"]
         PC --> CH["challenge.Module<br/>个人挑战次数"]
-        INV -.->|RoleProgress 接口| PF
+        INV -.->|profile 字段，类型为 RoleProgress| PF
     end
     subgraph WD["world · 公共 Boss"]
         WR["BossRPC"] -.-> BS["boss.Service"]
@@ -51,10 +52,10 @@ flowchart TB
     H -->|game 的 Host| PM
     H -->|game 的 Host| GS
     H -->|world 的 Host| BS
-    L ==>|验证登录凭据| V
-    C ==>|关联账号、查询区服和角色| AR
-    C ==>|进入角色、转发玩家请求| GR
-    CH ==>|挑战 Boss| WR
+    L ==>|Credentials.Authenticate| V
+    C ==>|Accounts.Attach / Accounts.HandleSessionCommand| AR
+    C ==>|Cluster.Dispatch| GR
+    CH ==>|Boss.Claim / Boss.Attack| WR
 ```
 
 ## 启动时，谁组装什么
@@ -70,7 +71,7 @@ flowchart TB
 
 ## 从一次登录读到背包
 
-1. **验证账号。** gateway 的 `handler.Account.Login` 调用 `account.Credentials.Authenticate`。收到账号 ID 后，gateway 绑定当前 Session，再由 `connection.Manager` 与后端确认绑定。验证凭据走 `CredentialRPC`，维护在线账号和角色档案走 `AccountSessionRPC`。[网关登录](../servers/gateway/internal/handler/login.go) · [account 的两个 RPC 入口](../servers/account/routes.go)
+1. **验证账号。** gateway 的 `handler.Account.Login` 通过 `app.HandleRequest` 进入 `handleLogin`。`App.Login` 在绑定前调用 `verifyLogin`，后者向 `account.Credentials.Authenticate` 发 RPC。这里的 `Credentials` 是注册名；在 account 源码里要找的方法叫 `(*CredentialRPC).Authenticate`。返回账号 ID 并完成当前 Session 绑定后，gateway 调用 `(*connection.Manager).ConfirmBackendBindings` 让后端确认连接。[网关登录](../servers/gateway/internal/handler/login.go) · [注册名](../servers/account/routes.go) · [接收方法](../servers/account/internal/handler/credential_rpc.go)
 2. **进入角色。** game 的 `PlayerManager.load` 用 `storage.Load` 加载角色和玩法数据，再由 `modules.Loader.Load` 按依赖顺序恢复组件。每个角色得到一份 `PlayerComponents`。背包恢复时取得这个角色的 profile，保存为 `RoleProgress` 接口供以后调用。各组件进入成功后，Player 才就绪。[角色加载](../servers/game/internal/player/enter.go) · [组件装配](../servers/game/internal/player/modules/load.go) · [背包装配](../servers/game/internal/player/modules/inventory/restore.go)
 3. **使用道具。** gateway 的 `PlayerForwarder` 将请求交给 `connection.Manager.ForwardPlayer`，转发到负责此玩家的 game。进入玩家循环后，框架和模板已完成解码与分发，背包的 `HandleUseExpItem` 处理道具并通过 `RoleProgress` 更新角色经验，回包只带本次道具余量、经验和等级。后续定期保存将变化交给数据库队列。[网关转发](../servers/gateway/internal/connection/player_forward.go) · [背包处理方法](../servers/game/internal/player/modules/inventory/action.go) · [完整消息流程图](business-request-flow.md)
 

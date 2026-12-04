@@ -12,23 +12,25 @@ sequenceDiagram
     participant D as account 本地 DB 队列
     G->>E: 查 account-owners 中的账号归属
     G->>A: Accounts.Attach，带连接身份和分配编号
-    opt 首次分配
+    alt 首次申领
         A->>A: 预留本地账号名额
         A->>E: 条件登记本节点
+    else 恢复已有归属
+        A->>E: 核对负责人节点与分配编号
     end
     opt 首次在本节点加载
         A->>D: 查询账号档案，在账号循环外等待
         D-->>A: 返回查询结果
     end
     A->>A: 在账号循环里核对状态，更新连接绑定
-    A-->>G: 返回当前绑定和上一个绑定
+    A-->>G: 返回确认的归属和当前绑定；顶号时带上一个绑定
 ```
 
 竞争首次分配时，只有取得归属的节点加载账号。候选回复已有其他负责人时，网关最多向该负责人转交一次关联请求。归属或 RPC 结果未知时返回错误。同账号顶号保留已加载的资料。同一个账号 ID 在 `account-owners` 下可以指向 account2，在 `game-owners` 下可以指向 game3。登录成功但还没进入过角色时，可以只有前一条记录。[网关关联入口](../servers/gateway/internal/connection/backend_binding.go) · [账号管理器](../servers/account/internal/account/account_manager.go)
 
 ## 查询角色和创建角色
 
-账号已绑定后，查询区服及角色、查询单区角色、检查进入资格、显式建角、首次进入时查找或创建角色，都和换绑排在同一账号的循环里。轮到请求时先检查连接和账号状态，再执行查询或建角。请求需要数据库结果时，就在这里等待。同一账号后来的操作会排队，其他账号有自己的循环，各账号仍共用 DB 队列及连接池。[账号命令入口](../servers/account/internal/handler/session_command.go)
+账号已绑定后，客户端通过 `Account.ListZones` 一次查询全部区服及已有角色。该请求与检查进入资格、显式建角、首次进入时查找或创建角色，都和换绑排在同一账号的循环里。轮到请求时先检查连接和账号状态，再执行查询或建角。请求需要数据库结果时，就在这里等待。单区角色查询是 account 的内部命令，客户端没有独立的单区列表接口。同一账号后来的操作会排队，其他账号有自己的循环，各账号仍共用 DB 队列及连接池。[账号命令入口](../servers/account/internal/handler/session_command.go)
 
 例如旧连接先开始建角，新连接的换绑要等建角结束。若新连接先完成换绑，旧连接排到的建角请求会在访问数据库前被拒绝。
 

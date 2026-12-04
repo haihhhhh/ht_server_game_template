@@ -8,100 +8,91 @@
 
 ```mermaid
 sequenceDiagram
-    participant C as 客户端网络层
-    box gateway进程
-        participant W as 框架数字协议适配 + Pitaya
-        participant F as 生成的PlayerForwarder
+    participant C as 客户端
+    box gateway 进程
+        participant W as 数字协议适配及 Pitaya
+        participant F as PlayerForwarder
         participant G as connection.Manager
     end
     participant N as NATS
-    box game进程
+    box game 进程
         participant H as PlayerSessionRPC
-        participant D as modules请求分发
         participant M as PlayerManager
-        participant Q as 当前玩家的execution循环
-        participant P as Player / PlayerComponents
-        participant A as inventory.Module.HandleUseExpItem
-        participant I as inventory.Module背包
-        participant R as profile.Module角色资料
+        participant Q as 玩家执行器
+        participant P as Player 和 PlayerComponents
+        participant I as inventory.Module
+        participant R as profile.Module
     end
-    C->>W: R01 请求序号 + 消息编号 + UseExpItemReq
-    W->>F: R02 编号转路由，Pitaya解码并调用UseExpItem
-    F->>G: R03 app.HandleRequest 按 ClientSession 核对当前连接，再调用 ForwardPlayer
-    G->>G: R04 核对当前连接与已确认的 game 绑定
-    G->>N: R05 RPCToBoundServer，定向调用原 game.Cluster.Dispatch
-    N->>H: R06 Dispatch / receive，读取账号、连接身份和本次分配编号
-    H->>M: R06 读取该账号在本机绑定的游戏服归属
-    M-->>H: 本次分配，核对账号、当前节点和请求中的分配编号
-    H->>D: R07 playerRequest调用Prepare，取得待执行动作
-    D-->>H: 队列占用估算 + 动作函数
-    H->>M: R08 Call，按本机绑定核对连接、本次分配与在线玩家状态
-    M->>Q: R08 将请求加入该玩家循环
-    Q->>M: R08 执行前复核绑定、分配和玩家条目
-    M-->>Q: 绑定与条目仍有效，继续检查玩家就绪和请求是否取消
-    Q->>P: R09 RunAction，为本请求刷新一次只读配置
-    P->>A: R09 分发层取得当前玩家的inventory实例并调用方法
-    A->>I: R10a UseExpItem
-    I->>I: R10a 检查道具类型、数量和使用条件
-    I->>R: R10b PrepareAddExp，检查经验上限
-    R-->>I: 检查后的经验总值
-    I->>I: R10c Consume，扣除道具并标记变化
-    I->>R: R10d ApplyExp，增加经验并标记变化
-    opt 角色升级
-      R->>P: R10d PostPush，登记 LevelUpNotice
+    C->>W: R01 Catalog.EncodeRequest 编号和编码，发送 UseExpItemReq
+    W->>F: R02 protocolDecoder.Decode 还原路由，Pitaya 调用 UseExpItem
+    F->>G: R03 HandleRequest 按 ClientSession 核对身份，创建空 Rep，交给 ForwardPlayer 填写
+    G->>G: R04 acquireReadyConnection 取得本账号执行位置，forwardPlayerAction 核对 game 绑定
+    G->>N: R05 send 用 EncodeRequest 打包，通过 RPCToBoundServer 调用 game.Cluster.Dispatch
+    N->>H: R06 Dispatch 按 OnlineRPCSession 核对身份，receive 解开内部信封和请求
+    H->>M: R06 RequestOwner 核对连接并取本地归属
+    M-->>H: 返回当前分配，receive 比对账号、分配编号和 game 节点
+    H->>H: R07 playerRequest 用 modules.Prepare 查请求类型，取得任务大小和待执行函数
+    H->>M: R08 PlayerManager.Call 查绑定和当前玩家条目
+    M->>Q: R08 playerEntry.loop.Call 排入当前玩家的执行器
+    Q->>M: R08 轮到执行时，checkQueued 再核对绑定和条目
+    M-->>Q: 核对通过，继续检查玩家已就绪且任务未取消
+    Q->>P: R09 Player.RunAction 刷新只读配置，PlayerComponents.RunAction 开始收集本次推送
+    P->>I: R09 登记的函数取出当前背包，调用 HandleUseExpItem
+    I->>I: R10a UseExpItem 查配置，CheckConsume 检查等级和数量
+    I->>R: R10b PrepareAddExp 检查经验上限，返回本次增加后的经验值
+    I->>I: R10c Consume 扣道具，setCount 记下该道具的变化
+    I->>R: R10d ApplyExp 写入新经验
+    opt 确实升级
+        R->>P: R10d 通过共享的 ReplyPushes.PostPush 登记 LevelUpNotice
     end
-    I-->>A: 业务成功
-    A->>I: R10e 读取本次道具的剩余数量
-    I-->>A: 当前数量，包括零
-    A->>R: R10e 读取当前经验与等级
-    R-->>A: 当前经验与等级
-    A->>A: R10e 构造专用UseExpItemRep，不汇总全量状态
-    A-->>Q: R11 沿RunAction返回
-    Q-->>M: R11 循环交付结果
-    M-->>H: R11 Call返回结果，EncodeReply打包
-    H-->>N: R11 RPC响应
-    N-->>G: R11 Decode / DecodeInto还原UseExpItemRep
-    G->>W: R11 PostPush 登记本次内部回包附带的通知（若有）
-    G-->>F: R11 返回生成入口的响应对象
-    F-->>W: R11 交给框架与 Pitaya 编码发送
-    W-->>C: R12 原请求序号 + 响应消息编号 + UseExpItemRep
-    opt 同次成功请求登记了升级通知，原连接仍有效
-      W-->>C: R12 同一 Agent 再发独立的 LevelUpNotice
+    I->>I: R10e HandleUseExpItem 用 Count 取道具余量
+    I->>R: R10e 读取 Experience 和 Level
+    I-->>P: 返回填好的 UseExpItemRep
+    P-->>Q: R11 ActionResult 包含业务 Response 和本次 Pushes
+    Q-->>M: loop.Call 取得执行结果
+    M-->>H: PlayerManager.Call 返回，playerRequest 取出 ActionResult
+    H->>H: R11 receive 调用 EncodeReply，打包 Response 和 Pushes
+    H-->>N: 返回内部 RPC 的字节信封
+    N-->>G: send 用 clusterlink.Decode 解开 Reply 信封
+    G->>G: forwardPlayerAction 用 Reply.DecodeInto 填写 F 提供的 UseExpItemRep
+    G->>W: App.PostPush 登记 Reply.PostPushes，留给本次响应出口
+    G-->>F: ForwardPlayer 返回成功
+    F-->>W: 返回已填写的 UseExpItemRep
+    W-->>C: R12 原请求序号、响应消息编号、UseExpItemRep
+    opt 有升级通知且原连接仍有效
+        W-->>C: 同一 Agent 随后发送 LevelUpNotice
     end
 ```
 
-R10 是同一个玩家循环内的顺序方法调用，不是组件之间互发 RPC。其他玩家有自己的循环。图中的 A 是背包的协议入口，I 是同一个背包实例上的道具方法。图画的是成功路径；校验、排队或 RPC 失败会提前返回错误，不会继续执行所有步骤。
+R10 是同一个玩家循环内的顺序方法调用，不是组件之间互发 RPC。其他玩家有自己的循环。`HandleUseExpItem` 和 `UseExpItem` 都属于同一个背包实例。图画的是成功路径；校验、排队或 RPC 失败会提前返回错误，不会继续执行所有步骤。
 
 客户端按 Rep 中的当前值替换对应字段，remaining_count 为零时移除该道具；不把它当成需要再次加减的差值。成功的 EnterReq → EnterRep.state 汇总完整 PlayerState，包括重复进入同一在线角色。CurrentReq → CurrentRep.state 保留为显式整体同步，不在普通操作后自动调用。错误沿用原生错误通道，不发送伪成功 Rep。
 
-同一连接收到成功的 Enter 回包后，网关把使用经验道具等普通请求发给已绑定的 game。发送前检查 NATS 连接及 Pitaya 本地节点表中的原 game，单次 etcd 健康探测超时不会挡住这些请求。game 收到后由 PlayerManager 核对连接和分配编号，入队并在执行前再次核对。登录、换绑、进入、退出仍走常规 RPC。顶号后，新连接可以用 Enter 获取完整状态。它尚未收到自己的成功 Enter 回包时，网关使用常规 RPC；若 game 已保留在线角色并确认新绑定，普通请求仍可能成功。挑战 Boss 另需查询公共状态归属。
+网关为该连接收到并解码有效的 game `Enter` 回包后，网关把使用经验道具等普通请求发给已绑定的 game。发送前检查 NATS 连接及 Pitaya 本地节点表中的原 game，单次 etcd 健康探测超时不会挡住这些请求。game 收到后由 PlayerManager 核对连接和分配编号，入队并在执行前再次核对。登录、换绑、进入、退出仍走常规 RPC。顶号后，新连接可以用 Enter 获取完整状态。网关尚未为这条新连接确认 `Enter` 时使用常规 RPC；若 game 已保留在线角色并确认新绑定，普通请求仍可能成功。挑战 Boss 另需查询公共状态归属。
 
 ## 定期保存：S01–S04，独立于上面的响应
 
 ```mermaid
 flowchart TD
-    T["S01 onlinePlayerEntry.update：保存周期到达<br/>在当前玩家循环触发 save"]
-    S["S02 storage.Saver.SubmitChanges<br/>从已装配组件收集变化"]
-    I["inventory.Module.Snapshot<br/>复制变过的道具，按数量分为批量写入和删除"]
-    P["profile.Module.Snapshot<br/>复制变化的角色资料和经验"]
-    O["online_stats 等其他组件<br/>有变化时提供自己的副本"]
-    D["S03 database.Service.Submit<br/>按 AccountKey 选择本进程的固定队列"]
-    A["入队成功后调用 OnSaveQueued<br/>清除本次变化标记，不代表落库成功"]
-    Q["S04 persistence.Queue 执行任务<br/>依次调用各副本的 Write"]
+    T["S01 onlinePlayerEntry.update<br/>经过的实际时长达到 nextSave"]
+    S["S02 PlayerManager.save → storage.Saver.SubmitChanges<br/>按组件顺序调用 Module.Snapshot"]
+    J{"有组件返回待写副本？"}
+    E["本次结束，保持 LastSubmitted"]
+    D["S03 database.Service.Submit<br/>把同一账号的变化合成一个任务，用 AccountKey 选队列"]
+    F["入队失败<br/>返回错误，保留变化"]
+    A["入队成功，玩家循环记录 LastSubmitted<br/>只对本次有变化的组件调用 OnSaveQueued"]
+    Q["S04 persistence.Queue 执行任务<br/>storage.writeSnapshots 依次调用每份 Save.Write"]
     DB[("GORM / MySQL")]
-    T --> S
-    S --> I
-    S --> P
-    S --> O
-    I --> D
-    P --> D
-    O --> D
-    D --> A
-    D --> Q
+    T --> S --> J
+    J -->|没有| E
+    J -->|有| D
+    D -->|拒绝| F
+    D -->|接收| A
+    D -->|接收| Q
     Q --> DB
 ```
 
-图中的三个 Snapshot 分支是职责划分，实际代码按组件顺序收集并合成一个队列任务，不并行读取玩家内存。S03 入队后，调用线程清标记与 DB 线程执行任务可以交错，不承诺两者谁先完成。
+本例里，背包快照按道具编号收集变化，数量为零时批量删除，其余批量写入。角色资料快照比较当前值与上次入队值，写入变化的经验等字段。两份副本合在一个任务中，数据库线程不读取在线组件。S03 入队后，调用线程清标记与 DB 线程执行任务可以交错，不承诺两者谁先完成。
 
 响应成功表示内存业务处理成功。没有变化的组件返回空快照；入队失败保留变化标记，实际写库失败记录日志，不自动重试。各模块写入可以部分成功。退出复用同一个保存入口，没有新变化也要等该玩家最后一笔已入队的保存完成或超时。
 
@@ -121,7 +112,7 @@ flowchart TD
 | R09 | [player/player.go](../servers/game/internal/player/player.go) 的 RunAction → [inventory/action.go](../servers/game/internal/player/modules/inventory/action.go) | 在自己模块登记请求函数 |
 | R10a–R10d | [inventory/use_exp_item.go](../servers/game/internal/player/modules/inventory/use_exp_item.go)、[profile/experience.go](../servers/game/internal/player/modules/profile/experience.go) | 具体玩法和规则 |
 | R10e | [inventory/action.go](../servers/game/internal/player/modules/inventory/action.go) 的组件方法构造 UseExpItemRep | 只填写本次相关数据；不调用 components.Current |
-| R11 | [common/clusterlink/payload.go](../common/clusterlink/payload.go) 的 EncodeReply、DecodeInto | 通常无需修改 |
+| R11、R12 | [组件的 ActionResult](../servers/game/internal/player/modules/post_push.go)、[信封 Encode 和 Decode](../common/clusterlink/message.go)、[业务响应 EncodeReply 和 Reply.DecodeInto](../common/clusterlink/payload.go)、[框架响应出口 replyWriter.ResponseMID](https://github.com/haihhhhh/ht_server_frame/blob/master/protocol/pitayawire/post_push.go) | 需要成功响应后再推独立消息时，组件可调用 `PostPush` |
 | S01 | [player/tick.go](../servers/game/internal/player/tick.go) 的 update 回调 | 通常无需修改调度，周期由配置决定 |
 | S02 | [storage/save.go](../servers/game/internal/player/storage/save.go) → 各模块 Snapshot | 在所属模块实现数据副本与保存方法 |
 | S03 | [database/task.go](../infrastructure/database/task.go) 的 Submit | 通常无需修改 |

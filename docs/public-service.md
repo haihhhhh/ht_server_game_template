@@ -24,7 +24,8 @@ sequenceDiagram
  P->>E: 条件登记本节点
  alt 本候选登记成功
  P->>D: 经 world DB 队列加载 Boss
- D-->>P: 已保存的 Boss 数据
+ D-->>P: 返回存档或无记录
+ Note over P: 无记录时使用初始血量 1000，本步不写库
  P-->>G: 准备完成，返回本节点归属
  else 其他 world 已登记
  P->>P: 释放本次未使用的预留

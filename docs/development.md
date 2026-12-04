@@ -63,4 +63,4 @@ NATS 把内部 RPC 发往节点，etcd 提供节点发现和归属记录，业�
 2. **交给后台时传独立数据。** 保存任务复制本次变化的字段，避免 DB 任务持有在线玩家、组件指针或可变的 map、切片。同一账号在同一进程的 DB 任务顺序执行，不同模块的写入可能部分成功。
 3. **管理器锁只协调查找和状态切换。** game 请求在入队前和轮到执行时分别核对绑定与玩家状态。gateway 的 `acquireReadyConnection` 等同一个账号轮到执行，再确认连接仍有效。取得位置后立即写 `defer client.slot.releaseTurn()`，由当前协程直接发 RPC。已经取得位置的代码直接调用后端，重复申请会等到自身超时。game 向玩家推送时，网关单独检查绑定，避免与正在等待回复的转发互相等待。[玩家入队](../servers/game/internal/player/call.go) · [定向推送](player-messages.md)
 
-普通业务时间用 `components.BusinessNow` 或生命周期传入的业务时刻。计算本次在线时长用 `components.OnlineDuration()`。GM 回拨日期不会倒退 Tick 或保存定时器。启动、停服、时钟和手工恢复步骤见[运行手册](operations.md)。
+普通业务时间用 `components.BusinessNow()` 或生命周期传入的业务时刻。计算本次在线时长用 `components.OnlineDuration()`。GM 回拨日期不会倒退 Tick 或保存定时器。启动、停服、时钟和手工恢复步骤见[运行手册](operations.md)。
