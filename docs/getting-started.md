@@ -10,11 +10,21 @@
   ht_server_game_tables/
 ```
 
-模板通过 `go.mod` 的 `replace` 读取框架。另两个仓库分别提供配套的 `game.proto`（账号、角色 ID 为 `int64`）、Luban 配置和源表。从模板根目录运行以下命令。
+四仓首次下载时，可在一个空的父目录执行：
+
+```sh
+git clone https://github.com/haihhhhh/ht_server_frame.git
+git clone https://github.com/haihhhhh/ht_server_game_template.git
+git clone https://github.com/haihhhhh/ht_server_game_protocol.git
+git clone https://github.com/haihhhhh/ht_server_game_tables.git
+cd ht_server_game_template
+```
+
+模板通过 `go.mod` 的 `replace` 读取框架。另两个仓库分别提供 Protobuf 协议和 Luban 配置表源文件。要复现某次流水线构建，请使用该模板提交的 [source-revisions.json](../ops/ci/source-revisions.json) 中列出的三个配套提交。从模板根目录运行以下命令。
 
 ## 生成和构建
 
-构建机准备 Go 1.27.2、本平台的 protoc 25.1、Luban 5.1.0 和 .NET 8。下面的 Windows CMD 示例假设 Go 和 .NET 在 PATH 中，`tools` 是你自行准备的平级工具目录；根据实际位置修改路径。
+构建机准备 Go 1.27.2、本平台的 protoc 25.1、Luban 5.1.0 和 .NET 8 运行时。Go 用于生成和编译，.NET 用于运行 Luban 转表。只部署已构建的二进制和表包时，运行机无需安装上述工具。下面的 Windows CMD 示例假设 Go 和 .NET 在 PATH 中，`tools` 是你自行准备的平级工具目录；根据实际位置修改路径。
 
 ```bat
 set "LUBAN_DLL=%CD%\..\tools\luban-5.1.0\Luban\Luban.dll"

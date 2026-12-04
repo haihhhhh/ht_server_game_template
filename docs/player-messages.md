@@ -25,18 +25,19 @@ sequenceDiagram
     participant M as PlayerManager
     participant N as Pitaya / NATS RPC
     participant G as gateway ConnectionRPC
-    participant C as ConnectionManager
+    participant C as connection.Manager
     participant S as Pitaya Session
     participant U as 客户端
-    P->>M: 1. Player.Push 读取当前绑定
-    M-->>P: 2. 网关、连接身份和 Token
-    P->>N: 3. RPCTo 指定网关，最长 3 秒
+    P->>M: 1. Player.Push 委托管理器发送
+    M->>M: 2. 核对玩家条目、取得绑定后释放读锁
+    M->>N: 3. RPCTo 指定网关，最长 3 秒
     N->>G: 4. Connections.Push
     G->>C: 5. 查本机连接并匹配 Token
     C-->>G: 匹配或拒绝
     G->>S: 6. PushToConnection 核对身份代次，调用 Session.Push
     S->>U: 7. 交给数字协议出口发送
-    G-->>P: 8. 返回发送流程结果
+    G-->>M: 8. RPC 返回发送结果
+    M-->>P: 返回成功或错误
 ```
 
 网关先核对 RPC 身份和目标节点，再检查本机绑定；这一步不等待普通请求转发使用的连接锁。替换后才开始的推送使用新绑定，正在传输的消息无法撤回。推送失败不自动重试、不改投其他连接。返回成功也不代表客户端已读；重连后可通过 Enter 或 Current 同步状态。[网关接收入口](../servers/gateway/internal/connection/connection_rpc.go)

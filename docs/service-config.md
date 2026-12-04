@@ -4,7 +4,7 @@
 
 程序先用内置默认值初始化字段，再读取选中的文件，最后应用允许的环境变量并校验。文件缺失、超过 64 KiB、包含未知字段或第二个 JSON 值，都会导致启动失败。修改运行配置后重启进程，配置表的 `reload-tables` 单独生效。
 
-从旧版升级时，删除各服务 JSON（包括本机副本）中的 `private_network` 字段。gateway 的 `address` 单独控制客户端监听地址，NATS 和 etcd 使用各自配置的连接地址。[网络地址示例](nats.md)
+gateway 的 `address` 单独控制客户端监听地址。NATS 和 etcd 各自填写回环或私网 IP 与端口。[网络地址示例](nats.md)
 
 ## 哪个服务需要什么
 
@@ -38,7 +38,7 @@ account、game 和 world 各读自己 JSON 里的 `mysql_dsn`，值包含数据�
 | 变量 | 作用 |
 | --- | --- |
 | `HT_NATS`、`HT_ETCD` | 覆盖 JSON 中的 `nats`、`etcd`。地址格式、认证和网络隔离见 [NATS 配置](nats.md)。 |
-| `HT_NATS_USER`、`HT_NATS_PASSWORD` | 各个服务进程都需要的 NATS 凭据。 |
+| `HT_NATS_USER`、`HT_NATS_PASSWORD`、`HT_NATS_PASSWORD_FILE` | 每个服务使用自己的 NATS 用户。密码可直接从环境读取，也可指定单行 UTF-8 密码文件；指定文件时优先读文件。 |
 | `HT_MYSQL_DSN` | 当前服务的 `mysql_dsn` 缺失或为空时，从进程环境读取带库名的连接串。 |
 | `HT_LOGIN_CREDENTIAL` | 示例客户端发送的平台凭据或授权码。用 `-channel-id` 指定渠道。内网手输用户名时将环境变量留空，并在 account 配置中启用 `allow_test_login`。[渠道配置](accounts-and-roles.md) |
 | `HT_INSTANCE`、`HT_LOG_LEVEL` | 分别覆盖实例日志标识和进程日志等级，对业务与 Pitaya 日志一起生效。`instance` 留空时生成本次进程的标识。实例日志标识与 Pitaya 发给本次运行的 `server_id` 各有用途。 |

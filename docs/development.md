@@ -6,7 +6,7 @@
 
 | 进程 | 启动时装配 | 业务入口 |
 | --- | --- | --- |
-| [gateway](../servers/gateway/server.go) | 连接管理器、account 与 game 的归属查询 | [网关路由](../servers/gateway/routes.go)登记登录、角色目录、生成的 Player 转发和内部连接 RPC。 |
+| [gateway](../servers/gateway/server.go) | 连接管理器、account 与 game 的归属查询 | [网关路由](../servers/gateway/routes.go)登记登录、区服列表、建角、生成的 Player 转发和内部连接 RPC。 |
 | [account](../servers/account/server.go) | 发号器、数据库、账号归属、在线账号与逻辑区目录 | 验证凭据、绑定账号连接、查询角色目录、创建角色档案。修改每区角色上限或建档规则时看这里。 |
 | [game](../servers/game/server.go) | 发号器、数据库、配置表、game 和 Boss 归属、玩家管理器 | [game 路由](../servers/game/routes.go)登记会话与玩家请求。首次进入写初始数据，之后由玩家组件处理玩法。 |
 | [world](../servers/world/server.go) | 数据库、公共归属和 Boss 状态 | 内部 `Boss.Claim` 认领范围，`Boss.Attack` 修改血量。 |

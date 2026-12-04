@@ -1,6 +1,6 @@
 # 一次使用经验道具的完整调用路线
 
-本文以已登录、已选角色、已进入 game 的玩家为前提。客户端发送 UseExpItemReq，成功后收到专用 UseExpItemRep，只含本次道具剩余数量、经验和等级。编号与源码注释对应，可以搜索 R04、R09、S02 等定位。
+本文以已登录、已选角色、已进入 game 的玩家为前提。客户端发送 UseExpItemReq，成功后收到专用 UseExpItemRep，包含道具编号、剩余数量、经验和等级。编号与源码注释对应，可以搜索 R04、R09、S02 等定位。
 
 源码中的 `TODO(业务扩展)` 标出可以添加玩法的位置。
 
@@ -12,7 +12,7 @@ sequenceDiagram
     box gateway进程
         participant W as 框架数字协议适配 + Pitaya
         participant F as 生成的PlayerForwarder
-        participant G as ConnectionManager
+        participant G as connection.Manager
     end
     participant N as NATS
     box game进程
@@ -61,15 +61,16 @@ sequenceDiagram
     M-->>H: R11 Call返回结果，EncodeReply打包
     H-->>N: R11 RPC响应
     N-->>G: R11 Decode / DecodeInto还原UseExpItemRep
+    G->>W: R11 PostPush 登记本次内部回包附带的通知（若有）
     G-->>F: R11 返回生成入口的响应对象
-    F-->>W: R11 交给框架与Pitaya编码发送
+    F-->>W: R11 交给框架与 Pitaya 编码发送
     W-->>C: R12 原请求序号 + 响应消息编号 + UseExpItemRep
     opt 同次成功请求登记了升级通知，原连接仍有效
       W-->>C: R12 同一 Agent 再发独立的 LevelUpNotice
     end
 ```
 
-R10 是同一个玩家循环内的顺序方法调用，不是组件之间互发 RPC。其他玩家有自己的循环。图画的是成功路径；校验、排队或 RPC 失败会提前返回错误，不会继续执行所有步骤。
+R10 是同一个玩家循环内的顺序方法调用，不是组件之间互发 RPC。其他玩家有自己的循环。图中的 A 是背包的协议入口，I 是同一个背包实例上的道具方法。图画的是成功路径；校验、排队或 RPC 失败会提前返回错误，不会继续执行所有步骤。
 
 客户端按 Rep 中的当前值替换对应字段，remaining_count 为零时移除该道具；不把它当成需要再次加减的差值。成功的 EnterReq → EnterRep.state 汇总完整 PlayerState，包括重复进入同一在线角色。CurrentReq → CurrentRep.state 保留为显式整体同步，不在普通操作后自动调用。错误沿用原生错误通道，不发送伪成功 Rep。
 

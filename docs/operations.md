@@ -20,19 +20,17 @@
 
 ## 正常停服和升级
 
-本次登录变更涉及 gateway 和 account 共用的 `account.Accounts.HandleSessionCommand`，game 向 gateway 的定向推送使用 `gateway.Connections.Push`。升级时将三个服务作为同一版本切换。仍调用 `Roles.List` 的客户端须改用 `Account.ListZones`。
+发布或回退前，核对各服务使用的协议、表包和数据库结构能否配套工作。客户端通过 `Account.ListZones` 一次读取区服和角色。首次进入由 account 创建角色档案，再由 game 初始化玩法数据。更新影响这些接口或数据格式时，将相关客户端和服务安排在同一个维护窗口切换。
 
-先从部署入口停止接纳新用户，保持 account、game、world、NATS 和 etcd 运行，在 gateway 控制台输入 `stop`。gateway 停止接新登录和玩家请求，把在线连接移交给原有的四条下线队列。只登录的连接通知 account，已进角色的连接还要通知 game。自然断线已经入队的通知与这些任务一起等待，四条队列共用最多 4 秒。随后关闭网关传输，再依次停止业务服务和基础服务。
+先从部署入口停止接纳新用户，保持 account、game、world、NATS 和 etcd 运行，在 gateway 控制台输入 `stop`。gateway 停止接新登录和玩家请求，把在线连接移交给原有的四条下线队列。下线通知按实际绑定发送。只有 account 绑定时只通知 account；已经关联 game 时，即使还没进入角色，也要通知 game。自然断线已经入队的通知与这些任务一起等待，四条队列共用最多 4 秒。随后关闭网关传输，再依次停止业务服务和基础服务。
 
 每个服务的正常停服共用 10 秒期限，包含网关的下线等待。下线任务入队失败、后端未确认或到期仍未完成都会令停服返回错误；请按连接编号和后端日志核对归属。正常维护使用控制台 `stop`。Pitaya 自己也接收 Ctrl+C 和 SIGTERM，可能与模板同时开始停服，这些信号不能保证通知先于 NATS 关闭。服务发现里少了一个节点，仅表明它已不在发现列表中；保存结果和发号节点占用需分别核对。模板不主动迁移在线玩家。
 
-### 从旧版 `accounts` 目录切换到 `game-owners`
+### 检查与旧版的兼容性
 
-两个版本按不同的 etcd 路径判断一个账号有没有 game 负责人。混跑时，同一个账号可能被两台 game 同时接手。已有环境升级时，先按上面的流程排空玩家并停止所有旧 gateway 和 game。确认同一 `/ht-game/<prefix>/` 下 `accounts/` 和 `game-owners/` 都没有遗留归属，再一起启用新版 gateway 和 game。若发现旧记录，先按下节逐条核对负责人和保存结果。回退版本也要先排空、检查两个目录，再整组切换。新环境直接使用 `game-owners`。
+若旧版把 game 的归属放在 `accounts/`，新旧版本会用不同的 etcd 路径判断同一账号有没有 game 负责人。混跑时，同一个账号可能被两台 game 同时接手。已有环境升级时，先按上面的流程排空玩家并停止所有旧 gateway 和 game。确认同一 `/ht-game/<prefix>/` 下 `accounts/` 和 `game-owners/` 都没有遗留归属，再一起启用新版 gateway 和 game。若发现旧记录，先按下节逐条核对负责人和保存结果。回退版本也要先排空、检查两个目录，再整组切换。新环境直接使用 `game-owners`。
 
-### 切换角色建档与首次进入的服务分工
-
-将原 game 配置里的 `roles_per_zone` 及其数值移到每台 account 的 JSON，并从各台 game 的 JSON 删除该字段。两类服务仍分别需要各自的 `id_node`。配套更新协议源并重新生成模板和客户端。停止接入并排空旧服务，再一起更新 gateway、account 和 game，等待表迁移成功后恢复流量。
+若旧版由 game 建角，升级时将 `roles_per_zone` 从 game 的配置移到 account，并更新配套协议。新环境按[角色与进入游戏](accounts-and-roles.md)直接配置。
 
 角色表新增 `needs_game_init`，既有行取默认值 false；新 account 显式将新档案标为 true。回退到旧服务前，应停接新请求，确认没有待初始化档案。可执行只读查询 `SELECT COUNT(*) FROM roles WHERE needs_game_init = TRUE`。结果大于零时，先由新版 game 正常完成相关角色的首次初始化，或继续使用新版。直接把标记改成 false 会漏掉玩法初值；旧 game 也不能正确初始化这些新档案。回退时同步换回原配置与协议制品。
 

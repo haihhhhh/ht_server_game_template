@@ -48,7 +48,7 @@ sequenceDiagram
 
 ## 从客户端发起攻击
 
-1. 按[入门说明](getting-started.md)配置 NATS、etcd、MySQL、内网用户名登录和 game 使用的配置表，生成协议与配置数据并构建。从四个终端分别启动 `account`、`game`、`world`、`gateway`。每个服务使用自己的 NATS 凭据。
+1. 按[入门说明](getting-started.md)准备基础服务、内网用户名登录和配置表，完成生成与构建，先启动 `account`、`game` 和 `gateway`。每个服务使用自己的 NATS 凭据。
 2. 从模板根目录执行 `scripts\Start.bat world configs\world.local.json`（Windows）或 `sh scripts/Start.sh world configs/world.local.json`（Linux），让 world 读取上一步填写的数据库配置。account 和 game 也各自指定对应的本机配置；gateway 可直接用默认配置。
 3. 在客户端终端运行 `go run ./cmd/client -channel-id 1 -username alice -zone default -boss`。客户端登录、查询逻辑区和角色列表、进入角色、更新偏好，然后攻击一次并离开。对初始血量 1000 的 Boss，拥有三次挑战机会的新角色首次攻击成功会看到血量 990、剩余次数 2。已有角色或 Boss 则按其当前状态计算。
 

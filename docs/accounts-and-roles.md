@@ -26,7 +26,7 @@
 
 例如，在测试环境导入一条 `channel_id=1002`、`subject=alice` 的账号后，配置渠道 1002 并启用手输登录，客户端传 `channel_id=1002` 和 `username=alice` 就能进入这个账号。使用另一个渠道编号登录时，即使也输入 `alice`，查找的也是该渠道自己的账号。
 
-正式部署关闭 `allow_test_login`（省略为关闭），为每个渠道配置已接入的验证函数。验证函数从部署配置中取得密钥。渠道编号是大于零的 `uint32`，稳定用户标识最多 191 个 UTF-8 字节，登录凭据最多 4 KiB。[账号服务启动入口](../servers/account/server.go) · [账号查询与创建](../servers/account/internal/account/repository.go)
+正式部署关闭 `allow_test_login`，省略该字段时也会关闭。模板的 `channelVerifiers` 初始为空；项目需要在 account 启动入口登记平台验证函数，再把函数名填入渠道的 `verifier`。验证函数负责向平台换取用户身份或验证签名，所用密钥由部署环境提供。只改 JSON 不会自动接入任何平台。渠道编号是大于零的 `uint32`，稳定用户标识最多 191 个 UTF-8 字节，登录凭据最多 4 KiB。[账号服务启动入口](../servers/account/server.go) · [账号查询与创建](../servers/account/internal/account/repository.go)
 
 注册准入回调 `BeforeCreate` 在 DB 任务中执行，可能并发调用，只做检查。发奖、调用外部服务和提交其他数据库任务应放到相应的业务流程中。
 

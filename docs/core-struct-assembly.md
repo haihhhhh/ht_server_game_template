@@ -30,13 +30,14 @@ flowchart TB
         AM --> SL["accountSlot<br/>在线 Account 与账号循环"]
     end
     subgraph GM["game · 在线角色"]
-        GR["PlayerSessionRPC"] -.-> PM["PlayerManager"]
+        GS["PlayerSessionsLifecycle<br/>绑定收尾与停服"] --> GR["PlayerSessionRPC<br/>核对绑定、分发请求"]
+        GR -.-> PM["PlayerManager"]
         PM --> PE["onlinePlayerEntry<br/>玩家循环"]
         PE --> P["Player"]
         P --> PC["PlayerComponents"]
         PC --> INV["inventory.Module<br/>背包"]
         PC --> PF["profile.Module<br/>角色资料"]
-        PC --> OS["online_stats.Module<br/>在线统计"]
+        PC --> OS["onlinestats.Module<br/>在线统计"]
         PC --> CH["challenge.Module<br/>个人挑战次数"]
         INV -.->|RoleProgress 接口| PF
     end
@@ -48,6 +49,7 @@ flowchart TB
     H -->|gateway 的 Host| C
     H -->|account 的 Host| AM
     H -->|game 的 Host| PM
+    H -->|game 的 Host| GS
     H -->|world 的 Host| BS
     L ==>|验证登录凭据| V
     C ==>|关联账号、查询区服和角色| AR
@@ -63,7 +65,7 @@ flowchart TB
 | --- | --- | --- |
 | [gateway](../servers/gateway/server.go) | `connection.Manager` 使用 account、game 的归属查询来定位后端。Pitaya 管理客户端的实际连接和 Session。 | 按账号保存 `accountEntry`，记录当前连接以及 account、game 分别确认了哪次绑定。同网关顶号可复用条目。 |
 | [account](../servers/account/server.go) | `account.Service` 负责验证渠道身份、查号建号；`AccountManager` 管在线账号；`roles.Service` 提供区服和角色档案。三者共用本进程的数据库服务。 | `accountSlot` 持有在线账号及其执行器。一个账号可以有多个角色档案；在选服页创建档案时，角色还无需进入 game。 |
-| [game](../servers/game/server.go) | `PlayerManager` 接数据库、配置表和组件加载器。装配 challenge 时单独传入 game 的 App 和 Boss 归属查询。 | 账号可以先绑定 game，选定角色后再加载 `Player`。每个在线角色拥有自己的执行器、玩法组件和保存助手。 |
+| [game](../servers/game/server.go) | `PlayerManager` 持有数据库和组件加载器，加载器读取配置表。装配 challenge 时单独传入 game 的 App 和 Boss 归属查询。 | 账号可以先绑定 game，选定角色后再加载 `Player`。每个在线角色拥有自己的执行器、玩法组件和保存助手。 |
 | [world](../servers/world/server.go) | `BossRPC` 调用 `boss.Service`，由服务按 Boss 范围排队处理请求。 | `bossState` 保存这个范围的 Boss 血量，多个玩家共享。个人剩余挑战次数由各自角色的 challenge 保存。 |
 
 ## 从一次登录读到背包
