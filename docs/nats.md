@@ -1,5 +1,7 @@
 # 配置 NATS 和集群地址
 
+**简体中文** · [English](nats.en.md)
+
 gateway、account、game 和 world 都通过 NATS 通信。同一环境的四个用户放入同一个 NATS account（消息命名空间），可以相互调用。业务账号、角色和当前连接由服务处理。环境内任一 NATS 凭据都具有该消息空间的访问能力，按服务分别注入和保管密码。
 
 ## 本机启动

@@ -1,5 +1,7 @@
 # Go 游戏服务端项目模板
 
+**简体中文** · [English](README.en.md)
+
 这是一套可以从登录一路运行到角色存档的 Go 多进程游戏服务端。它基于 [ht_server_frame](https://github.com/haihhhhh/ht_server_frame) 和 Pitaya。你可以用随附客户端体验一次完整流程，再沿同一条代码路径写自己的玩法。
 
 | 服务 | 负责什么 |

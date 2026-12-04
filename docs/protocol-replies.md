@@ -1,5 +1,7 @@
 # 请求与响应
 
+**简体中文** · [English](protocol-replies.en.md)
+
 在配套协议仓的 `game.proto` 中用 `service/rpc` 配对请求和响应，将消息加入目录后运行 `scripts/Generate-Protocol.bat` 或 `sh scripts/Generate-Protocol.sh`。客户端使用相同定义生成自己的类型和映射。网络层用请求序号关联调用，用消息编号识别类型。业务方法返回具体的 Protobuf 消息即可。
 
 | 接口 | 请求 | 成功响应 |

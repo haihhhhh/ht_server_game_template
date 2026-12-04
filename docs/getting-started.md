@@ -1,5 +1,7 @@
 # 从源码启动
 
+**简体中文** · [English](getting-started.en.md)
+
 ## 准备四个平级目录
 
 ```text

@@ -1,5 +1,7 @@
 # 玩家业务模块
 
+**简体中文** · [English](player-modules.en.md)
+
 `servers/game/internal/player/modules/` 的每个业务子包拥有自己的在线组件、协议处理方法和恢复入口。同一个玩家的组件由 `PlayerComponents` 装配。进入角色后，一个玩家循环顺序处理该角色的请求与定时回调。
 
 ## 从一条经验道具请求看模块怎么写

@@ -1,5 +1,7 @@
 # 登录、选角与游戏节点
 
+**简体中文** · [English](cluster.en.md)
+
 客户端只连接 gateway。gateway 通过 Pitaya/NATS RPC 调用 account 和 game。角色所属的逻辑区来自 account 配置，客户端不用选择进程或后端端口。
 
 ```mermaid

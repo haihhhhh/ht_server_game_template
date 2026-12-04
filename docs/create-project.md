@@ -1,5 +1,7 @@
 # 从模板创建项目
 
+**简体中文** · [English](create-project.en.md)
+
 创建工具从当前工作区复制服务端、协议和表格三个源目录，为新项目建立三个独立 Git 仓库。框架仍使用同一份平级源码。准备好 Git、Go 及[本地构建工具](getting-started.md)，先在模板运行 `Install-ProtocolTools`，再从模板根目录执行：
 
 ```bat

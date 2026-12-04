@@ -1,5 +1,7 @@
 # 玩家响应与主动推送
 
+**简体中文** · [English](player-messages.en.md)
+
 ## 回答请求
 
 在玩家组件的方法里返回该接口的响应。网关和 game 处理内部 RPC 的编解码，框架为客户端响应写入消息编号，保留 Pitaya 的请求序号。使用经验道具成功后，背包按实际剩余数量和新的角色数值构建响应。[实际组件方法](../servers/game/internal/player/modules/inventory/action.go)

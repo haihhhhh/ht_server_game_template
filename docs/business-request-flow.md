@@ -1,5 +1,7 @@
 # 一次使用经验道具的完整调用路线
 
+**简体中文** · [English](business-request-flow.en.md)
+
 本文以已登录、已选角色、已进入 game 的玩家为前提。客户端发送 UseExpItemReq，成功后收到专用 UseExpItemRep，包含道具编号、剩余数量、经验和等级。编号与源码注释对应，可以搜索 R04、R09、S02 等定位。
 
 源码中的 `TODO(业务扩展)` 标出可以添加玩法的位置。

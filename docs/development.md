@@ -1,5 +1,7 @@
 # 从模板增加一个业务功能
 
+**简体中文** · [English](development.en.md)
+
 先按[入门说明](getting-started.md)生成协议、配置表和玩家组件导入，启动 account、game、gateway。需要挑战 Boss 时再启动 world。[示例客户端](sample-client.md)
 
 ## 先找到要改的进程

@@ -1,5 +1,7 @@
 # 公共服务示例：玩家挑战世界 Boss
 
+**简体中文** · [English](public-service.en.md)
+
 个人挑战次数由 game 的玩家循环修改，公共血量由 world 的 Boss 循环修改。客户端通过 gateway 调用 `Player.AttackBoss`，两份数据分别定期保存。
 
 ## 调用与保存

@@ -1,5 +1,7 @@
 # 四个服务的核心结构体怎样组装
 
+**简体中文** · [English](core-struct-assembly.en.md)
+
 启动 game 时就有 `PlayerManager`。玩家首次进入时，管理器先建立条目和空的 `Player`。等角色数据加载、背包等组件恢复并完成进入回调后，这个玩家才可以处理普通请求。
 
 实线表示创建、持有或管理生命周期，虚线表示使用同一进程中的对象，粗线表示通过 Pitaya 和 NATS 发出的跨进程 RPC。图顶的 `App`、`Host` 和 Pitaya 在四个服务进程中各有一份。[框架的 App、Host 与 Pitaya 装配图](https://github.com/haihhhhh/ht_server_frame/blob/master/docs/architecture/01-modules.md)
