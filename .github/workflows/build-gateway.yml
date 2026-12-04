@@ -1,0 +1,93 @@
+name: Build gateway
+run-name: Gateway / ${{ inputs.scenario }} / ${{ github.run_id }}-${{ github.run_attempt }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      scenario:
+        description: "正常构建或验证失败时不交付"
+        type: choice
+        required: true
+        default: release
+        options:
+          - release
+          - fail-protocol
+          - fail-build
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    defaults:
+      run:
+        shell: bash
+        working-directory: ht_server_game_template
+    env:
+      CGO_ENABLED: '0'
+      GOWORK: 'off'
+      GOTOOLCHAIN: local
+      GOFLAGS: -mod=readonly
+      IMAGE_TAG: ht-gateway:run-${{ github.run_id }}-${{ github.run_attempt }}
+
+    steps:
+      - name: Check out the template commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: ht_server_game_template
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Check out the matching framework, protocol and tables
+        run: |
+          for repo in ht_server_frame ht_server_game_protocol ht_server_game_tables; do
+            revision=$(jq -er --arg repo "$repo" '.[$repo] | select(test("^[0-9a-f]{40}$"))' ops/ci/source-revisions.json)
+            git init --quiet "../$repo"
+            git -C "../$repo" fetch --quiet --depth=1 "https://github.com/haihhhhh/$repo.git" "$revision"
+            git -C "../$repo" checkout --quiet --detach FETCH_HEAD
+            test "$(git -C "../$repo" rev-parse HEAD)" = "$revision"
+          done
+
+      - name: Prepare pinned build tools
+        run: bash ops/ci/install-tools.sh
+
+      - name: Install the project protocol tools
+        run: sh scripts/Install-ProtocolTools.sh "$PROTOC_EXE"
+
+      # 两个失败场景只改本次构建机上的副本。
+      - name: Introduce a protocol error for the failure check
+        if: inputs.scenario == 'fail-protocol'
+        run: printf '\nmessage InvalidForDeliveryCheck {\n' >> ../ht_server_game_protocol/game.proto
+
+      - name: Generate protocol
+        run: sh scripts/Generate-Protocol.sh
+
+      - name: Generate game tables
+        run: sh scripts/Generate-Tables.sh
+
+      - name: Introduce a compile error for the failure check
+        if: inputs.scenario == 'fail-build'
+        run: printf 'package main\nvar _ = undefinedForDeliveryCheck\n' > cmd/gateway/delivery_check.go
+
+      - name: Build five entry points and run go vet
+        run: sh scripts/Build.sh
+
+      - name: Reject an unexpected success in a failure check
+        if: inputs.scenario != 'release'
+        run: |
+          echo 'Expected the preceding generation or build step to fail' >&2
+          exit 1
+
+      - name: Package the gateway image and checksums
+        run: RELEASE_DIR="$RUNNER_TEMP/gateway-release" bash ops/ci/package-gateway.sh
+
+      - name: Upload this run's offline release
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gateway-linux-amd64-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/gateway-release/
+          if-no-files-found: error
+          retention-days: 14

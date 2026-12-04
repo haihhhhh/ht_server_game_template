@@ -19,6 +19,7 @@ Go 游戏服务端项目模板。连接由 `gateway` 管理，`account` 验证�
 | 读配置表、保存业务数据 | [数据模型和配置表](docs/data-models.md) · [数据库服务](docs/database.md) |
 | 拆出多人共享的业务 | [状态范围](docs/state-scopes.md) · [公共 Boss 示例](docs/public-service.md) |
 | 配置、查看日志和维护服务 | [服务配置](docs/service-config.md) · [日志与诊断](docs/observability.md) · [运行手册](docs/operations.md) |
+| 用 GitHub Actions 构建可离线导入的网关镜像 | [构建与下载](docs/operations.md#用-github-actions-构建离线网关镜像) |
 
 account 提供区服与角色目录，角色建档成功后即可选中；game 在首次进入时初始化角色的玩法数据。玩家在线修改先作用于内存，定期按变化提交保存。节点故障时，最近的修改可能丢失；恢复有归属的数据前先确认旧节点已停止写入。
 

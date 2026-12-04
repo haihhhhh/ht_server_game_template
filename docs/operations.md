@@ -7,6 +7,17 @@
 3. 在 account、game 和 world 各自的配置中填写带库名的 `mysql_dsn`，并授予业务读写及迁移所需的 DDL 权限。多个服务连接同一数据库时，通过命名锁串行执行 GORM AutoMigrate。回退到旧二进制前，先核对表结构、协议编号和配置表包是否兼容。[数据库配置](service-config.md#配置各服务的-mysql-地址)
 4. 发布配套客户端使用同一份协议源生成映射。模板不会在握手时下发业务协议映射，也不校验客户端协议版本。NATS 用户、MySQL 凭据和诊断令牌由运行环境注入。
 
+### 用 GitHub Actions 构建离线网关镜像
+
+模板的 [Build gateway 工作流](../.github/workflows/build-gateway.yml) 只在手动触发时构建。它不登录部署机器，也不向镜像仓库推送镜像，无需填写服务器地址、SSH 私钥或业务密码。
+
+1. 选定版本。模板使用本次运行的 `master` 提交。与它配套的框架、协议、表格版本记录在 [source-revisions.json](../ops/ci/source-revisions.json)，更新依赖时一并更新这份清单。默认从对应的三个公开仓下载源码。
+2. 工作流进入 GitHub 默认分支后，打开 **Actions → Build gateway → Run workflow**，选择 `master` 和 `release`。构建机会准备固定版本工具，依次执行协议生成、转表、五个入口编译及 `go vet`。其中只有 gateway 会制成 Linux/amd64 镜像。
+3. 成功后，在**本次运行页面**的 Artifacts 下载 `gateway-linux-amd64-<运行号>-<尝试号>`，并解开外层 ZIP。里面的 `gateway.tar` 是可以直接导入的镜像包，`release.json` 记录版本、镜像和制品摘要，`SHA256SUMS` 用于校验交付文件。工作流默认保留附件 14 天，需要长期留存的版本请自行保存。
+4. 将三个文件完整传到测试机。在接收目录执行 `sha256sum -c SHA256SUMS`，通过后才导入这个 `gateway.tar`。镜像标签形如 `ht-gateway:run-123-1`，同一次构建重新运行也有不同的尝试号。镜像只包含网关程序。部署时将可读的网关 JSON 挂载到 `/etc/ht/gateway.json`，通过运行环境提供 NATS 凭据。离线运行时应使用已导入的标签，拉取策略设为 `Never`。
+
+要检查失败时是否停止交付，在同一个入口分别选择 `fail-protocol` 和 `fail-build`。前者只在临时源码中制造协议语法错误，后者制造网关编译错误。预期是相应的生成或编译步骤标红，打包和上传均跳过，**本次运行没有可下载的发布包**。若失败发生在工具下载等其他步骤，这次不能算验证了指定故障。不能用其他运行留下的附件代替。
+
 ## 正常停服和升级
 
 本次登录变更涉及 gateway 和 account 共用的 `account.Accounts.HandleSessionCommand`，game 向 gateway 的定向推送使用 `gateway.Connections.Push`。升级时将三个服务作为同一版本切换。仍调用 `Roles.List` 的客户端须改用 `Account.ListZones`。
